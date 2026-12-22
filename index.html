@@ -690,7 +690,7 @@ tr.out td{background:#FFF6F5}
           <a class="btn btn-outline" href="#howtobuy" data-go="howtobuy">How to Buy</a>
         </div>
         <div class="hero-meta">
-          <div><b id="homeCatCount">6 tail types</b><span>grouped by category</span></div>
+          <div><b id="homeCatCount">14 tail types</b><span>grouped by category</span></div>
           <div><b>19+ countries</b><span>with destination transhippers</span></div>
           <div><b>Retail &amp; wholesale</b><span>collectors and fish stores</span></div>
         </div>
@@ -1036,14 +1036,25 @@ const LOW=2;
 const STATUSES=['Pending','Quarantine','Shipped to Transhipper','Delivered','Cancelled'];
 const stClass=s=>'st-'+s.split(' ')[0];
 
+// Tail types as listed by David (Dec 22, 2026), in his order.
 const CATEGORIES=[
-  {name:'Crowntail', img:'crowntail', blurb:'Spiky, crown-like fin rays'},
-  {name:'Dumbo Ear', img:'dumbo', blurb:'Oversized, flowing pectoral fins'},
-  {name:'Giant HMPK', img:'giant', blurb:'Large-bodied halfmoon plakat'},
-  {name:'Halfmoon', img:'halfmoon', blurb:'180° tail spread'},
   {name:'Plakat', img:'plakat', blurb:'Short fins, bold patterns'},
-  {name:'Wild Type', img:'wild', blurb:'Wild Betta mahachaiensis'}
+  {name:'Halfmoon', img:'halfmoon', blurb:'180° tail spread'},
+  {name:'Double Tail Halfmoon', blurb:'Halfmoon with the tail split into two lobes'},
+  {name:'Rosetail', blurb:'Halfmoon with extra-full, ruffled fin edges'},
+  {name:'Veiltail', blurb:'Long, flowing tail that drapes downward'},
+  {name:'Double Tail Veiltail', blurb:'Veiltail with the tail split into two lobes'},
+  {name:'Feather Tail', blurb:'Fine fin rays that extend past the tail edge'},
+  {name:'Crowntail', img:'crowntail', blurb:'Spiky, crown-like fin rays'},
+  {name:'King Crowntail', blurb:'Crowntail with longer, branching fin rays'},
+  {name:'Roseear', blurb:'Roseear tail type'},
+  {name:'Dumbo Ear Plakat', blurb:'Large pectoral fins with a short plakat tail'},
+  {name:'Dumbo Ear Halfmoon', img:'dumbo', blurb:'Large pectoral fins with a halfmoon tail'},
+  {name:'Wild Betta', img:'wild', blurb:'Smaragdina, Mahachai, Imbellis'},
+  {name:'Alien', blurb:'Shortfin, Veiltail, Halfmoon, DTHM, Samurai'}
 ];
+// category names used by earlier versions -> current tail type names
+const OLD_CATEGORIES={'Dumbo Ear':'Dumbo Ear Halfmoon','Giant HMPK':'Plakat','Wild Type':'Wild Betta'};
 
 // Demo specs (Sex, Age in months, Size) for the prototype. David can edit them in the dashboard.
 const SPECS=[['Male',5.0,'M'],['Female',4.5,'M'],['Male',6.5,'XL'],['Male',5.5,'L'],['Male',4.0,'M'],['Female',6.0,'S']];
@@ -1051,11 +1062,11 @@ function seedFish(){
   // Demo prices and stock quantities for the prototype. David can edit them in the dashboard.
   const rows=[
     ['crowntail','Crowntail Royal Blue','BK-CT-001','Crowntail',45,4,'Show Grade','Deep royal blue crowntail with extended fin rays that give the tail its crown shape.',true],
-    ['dumbo','Dumbo Ear Lavender Pink','BK-DE-002','Dumbo Ear',55,3,'Show Grade','Soft lavender and pink dumbo ear with large, pale pectoral fins and a full halfmoon-style tail.',true],
-    ['giant','Giant Copper Candy HMPK','BK-GH-003','Giant HMPK',85,2,'Show Grade','Copper-bodied giant halfmoon plakat with candy patterning and warm orange fins.',true],
+    ['dumbo','Dumbo Ear Lavender Pink','BK-DE-002','Dumbo Ear Halfmoon',55,3,'Show Grade','Soft lavender and pink dumbo ear with large, pale pectoral fins and a full halfmoon-style tail.',true],
+    ['giant','Giant Copper Candy HMPK','BK-GH-003','Plakat',85,2,'Show Grade','Copper-bodied giant halfmoon plakat with candy patterning and warm orange fins.',true],
     ['halfmoon','Halfmoon Red Teal','BK-HM-004','Halfmoon',60,5,'Show Grade','Red and teal halfmoon with a broad, rounded tail spread.',true],
     ['plakat','Plakat Koi Galaxy','BK-PK-005','Plakat',50,1,'Show Grade','Short-finned plakat with a koi-style red, white and blue pattern.',true],
-    ['wild','Wild Type Betta Mahachaiensis','BK-WT-006','Wild Type',40,0,'Wild','Wild-type Betta mahachaiensis with iridescent blue-green scaling and dark fins edged in colour.',true]
+    ['wild','Wild Type Betta Mahachaiensis','BK-WT-006','Wild Betta',40,0,'Wild','Wild-type Betta mahachaiensis with iridescent blue-green scaling and dark fins edged in colour.',true]
   ];
   return rows.map((r,i)=>({id:'f'+(i+1),img:IMG[r[0]],name:r[1],sku:r[2],category:r[3],price:r[4],stock:r[5],grade:r[6],description:r[7],active:r[8],featured:true,order:i,sex:SPECS[i][0],age:SPECS[i][1],size:SPECS[i][2]}));
 }
@@ -1100,6 +1111,12 @@ function normTranshippers(s){
   s.transhippers.indonesia.forEach(t=>{if(!t||typeof t!=='object')return;const old=INDO_OLD[t.id],sd=INDO_SEED.find(x=>x.id===t.id);if(!old||!sd)return;['serves','notes'].forEach(k=>{if(old[k]!==undefined&&t[k]===old[k])t[k]=sd[k];});});
 }
 
+// returning visitors: rename only fish that still carry one of the three old category names; any other category (incl. user edits) is left as is
+function migrateCategories(s){
+  let changed=false;
+  s.fish.forEach(f=>{if(f&&typeof f==='object'&&Object.prototype.hasOwnProperty.call(OLD_CATEGORIES,f.category)){f.category=OLD_CATEGORIES[f.category];changed=true;}});
+  return changed;
+}
 const SIZES=['S','M','L','XL'];
 function normSpecs(s){
   const seed=seedFish();
@@ -1118,7 +1135,7 @@ function specRow(f){return '<div class="spec-row" aria-label="Sex '+esc(f.sex)+'
 function specLine(f){return esc(f.sex||'—')+' · '+ageShort(f)+' · Size '+esc(f.size||'—');}
 let state=load();
 function load(){
-  try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s&&Array.isArray(s.fish)&&Array.isArray(s.orders)){s.cart=s.cart||[];s.checklist=s.checklist||{};normTranshippers(s);normSpecs(s);return s;}}}catch(e){}
+  try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s&&Array.isArray(s.fish)&&Array.isArray(s.orders)){s.cart=s.cart||[];s.checklist=s.checklist||{};normTranshippers(s);normSpecs(s);if(migrateCategories(s)){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}return s;}}}catch(e){}
   return seed();
 }
 function save(){
@@ -1151,8 +1168,8 @@ function parseHash(){
   if(h==='transhippers'||h==='transhipper') return {page:'transhippers'};
   if(h==='dashboard'||h.startsWith('dashboard')) return {page:'dashboard'};
   if(h.startsWith('collections')){
-    const q=h.split('?')[1]||'';const p=new URLSearchParams(q);const c=p.get('cat');
-    return {page:'collections',cat:c&&CATEGORIES.some(x=>x.name===c)?c:'All'};
+    const q=h.split('?')[1]||'';const p=new URLSearchParams(q);let c=p.get('cat');if(c&&OLD_CATEGORIES[c])c=OLD_CATEGORIES[c];
+    return {page:'collections',cat:c&&(CATEGORIES.some(x=>x.name===c)||listed().some(f=>f.category===c))?c:'All'};
   }
   return {page:'home'};
 }
@@ -1204,16 +1221,18 @@ function productCard(f){
 function renderHome(){
   const L=listed();
   const byCat=c=>L.filter(f=>f.category===c);
-  const cats=CATEGORIES.filter(c=>state.fish.some(f=>f.category===c.name&&f.active));
+  const cats=CATEGORIES.slice();
   const extra=[...new Set(L.map(f=>f.category))].filter(c=>!CATEGORIES.some(x=>x.name===c)).map(c=>({name:c,blurb:'Added from the dashboard'}));
   const allCats=cats.concat(extra);
-  $('#homeCatCount').textContent=allCats.length+' '+(allCats.length===1?'category':'categories');
-  const cover=c=>{const f=byCat(c.name).find(x=>x.stock>0)||byCat(c.name)[0];return f?imgOf(f):(c.img?IMG[c.img]:IMG.halfmoon);};
+  $('#homeCatCount').textContent=allCats.length+' '+(allCats.length===1?'tail type':'tail types');
+  const cover=c=>{const f=byCat(c.name).find(x=>x.stock>0)||byCat(c.name)[0];return f?imgOf(f):(c.img&&IMG[c.img]?IMG[c.img]:null);};
   $('#homeCats').innerHTML=allCats.map(c=>{
     const fs=byCat(c.name);const avail=fs.filter(f=>f.stock>0).length;
-    return '<button type="button" class="cat-card" data-go="collections" data-cat="'+esc(c.name)+'" aria-label="View '+esc(c.name)+' collection">'+
-      '<img src="'+cover(c)+'" alt="'+esc(c.name)+' betta" loading="lazy">'+
-      '<div class="cat-info"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.blurb||'')+' · '+fs.length+' listed · '+avail+' available</p></div><span class="cat-go">'+icon('i-arrow','ic ic-sm')+'</span></div></button>';
+    const src=cover(c);
+    const meta=(c.blurb?esc(c.blurb)+' · ':'')+(fs.length?fs.length+' listed · '+avail+' available':'No fish listed yet');
+    return '<button type="button" class="cat-card'+(src?'':' cat-card-empty')+'" data-go="collections" data-cat="'+esc(c.name)+'" aria-label="View '+esc(c.name)+' collection">'+
+      (src?'<img src="'+src+'" alt="'+esc(c.name)+' betta" loading="lazy">':'<span class="cat-ph" aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(120% 90% at 80% 10%,rgba(64,110,160,.38) 0%,rgba(20,32,56,.9) 45%,#0b1220 100%)"></span>')+
+      '<div class="cat-info"><div><h3>'+esc(c.name)+'</h3><p>'+meta+'</p></div><span class="cat-go">'+icon('i-arrow','ic ic-sm')+'</span></div></button>';
   }).join('');
   const feat=L.filter(f=>f.featured!==false);
   $('#homeFeatured').innerHTML=(feat.length?feat:L).slice(0,6).map(productCard).join('')||'<div class="empty">No bettas are listed right now.</div>';
@@ -1232,7 +1251,7 @@ const colState={cat:'All',q:'',sort:'featured',avail:false,sex:'All',size:'All'}
 function categoryOrder(){
   const names=CATEGORIES.map(c=>c.name);
   listed().forEach(f=>{if(!names.includes(f.category))names.push(f.category);});
-  return names.filter(n=>listed().some(f=>f.category===n));
+  return names;
 }
 function renderCollections(){
   const L=listed();
@@ -1253,7 +1272,9 @@ function renderCollections(){
   items=items.slice().sort(sorters[colState.sort]);
   $('#colCount').innerHTML='<b>'+items.length+'</b> '+(items.length===1?'betta':'bettas')+(colState.cat!=='All'?' in '+esc(colState.cat):'')+(q?' matching “'+esc(colState.q.trim())+'”':'');
   const host=$('#colGroups');
-  if(!items.length){host.innerHTML='<div class="empty">No bettas match these filters. Try another category or clear the search.</div>';return;}
+  if(!items.length){
+    const noneInCat=colState.cat!=='All'&&!L.some(f=>f.category===colState.cat);
+    host.innerHTML='<div class="empty">'+(noneInCat?'No '+esc(colState.cat)+' bettas are listed yet. Check back soon or browse another tail type.':'No bettas match these filters. Try another category or clear the search.')+'</div>';return;}
   if(colState.cat==='All'&&colState.sort==='featured'&&!q){
     host.innerHTML=cats.map(c=>{
       const g=items.filter(f=>f.category===c);if(!g.length)return '';
