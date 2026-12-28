@@ -1,6 +1,6 @@
 # Betta Kaii
 
-> Betta Kaii lists Indonesian bettas for collectors and fish stores. The catalogue has 14 tail types. Every betta shows a fish price range of $2.50–$7.00, and the final price is by quotation. International orders are exported from Jakarta through an Indonesia-side transhipper to a Destination Transhipper. Tagline: It's always betta to be togetha.
+> Betta Kaii lists Indonesian bettas for collectors and fish stores. The catalogue has 14 tail types. Every betta shows a fish price range of USD $2.50–$7.00, and the final price is by quotation. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper. International orders are exported from Jakarta through an Indonesia-side transhipper to a Destination Transhipper. Tagline: It's always betta to be togetha.
 
 This is the alibaba-folder copy. While the storefront is at https://tomyum18.github.io/betta-kaii/alibaba/, both this file and https://tomyum18.github.io/betta-kaii/llms.txt describe the same business. If the alibaba folder becomes the website root, publish this file as /llms.txt and update the placeholder URLs.
 
@@ -10,11 +10,11 @@ Facts below are taken from the Betta Kaii Alibaba storefront. Placeholder site U
 
 Betta Kaii is a marketplace for Indonesian bettas. It serves international collectors and wholesale fish stores. Fish are listed individually with a photo and a tail-type category. The storefront describes the fish as show-grade Indonesian bettas.
 
-Collectors can pick individual fish, give their country and appointed transhipper, and receive confirmation of availability and export timing. Fish stores can choose Wholesale, combine several categories, and receive a reply with wholesale pricing and shipping arrangements. The storefront shows $2.50–$7.00 on every betta, and the final price is by quotation.
+Collectors can pick individual fish, give their country and appointed transhipper, and receive confirmation of availability and export timing. Fish stores can choose Wholesale, combine several categories, and receive a reply with wholesale pricing and shipping arrangements. The storefront shows USD $2.50–$7.00 on every betta, and the final price is by quotation. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper.
 
 ## Price
 
-Every betta on the storefront shows the price range $2.50–$7.00. The final price is by quotation. The storefront writes this range with a $ sign and does not spell out the currency.
+Every betta on the storefront shows the price range USD $2.50–$7.00. The final price is by quotation. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper.
 
 Payment 1 is paid to Betta Kaii after the buyer approves the quotation. Payment 1 covers the fish price plus the Indonesia-side export fee: conditioning, packing, quarantine, and air cargo from Jakarta to the Destination Transhipper. The PayPal button is intended for Payment 1 only. PayPal is not connected yet, and the button does not take a payment.
 
@@ -43,7 +43,7 @@ The 14 tail types, in the order used on the site:
 
 ## Gallery listings currently shown
 
-These are the gallery listings currently published in the storefront catalogue. Each one shows $2.50–$7.00, with the final price by quotation. Availability is confirmed in the quotation.
+These are the gallery listings currently published in the storefront catalogue. Each one shows USD $2.50–$7.00, with the final price by quotation. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper. Availability is confirmed in the quotation.
 
 - Crowntail Royal Blue (BK-CT-001), Crowntail, grade label Show Grade. Deep royal blue crowntail with extended fin rays that give the tail its crown shape.
 - Dumbo Ear Lavender Pink (BK-DE-002), Dumbo Ear Halfmoon, grade label Show Grade. Soft lavender and pink dumbo ear with large, pale pectoral fins and a full halfmoon-style tail.
@@ -79,7 +79,7 @@ Transhipping policy published on the site:
 
 ## Transhippers
 
-There are 10 Indonesia-side transhippers. JBG Transhipping is listed first. JBG is not exclusive: nine other Indonesia-side transhippers are listed, and a buyer is not limited to JBG. Indonesia-side transhippers handle quarantine, documentation, and air cargo out of Indonesia.
+There are 10 Indonesia-side transhippers. JBG Transhipping is listed first because it has the most complete destination-transhipper network. Betta Kaii is not on an exclusive term with JBG. Indonesia-side transhippers handle quarantine, documentation, and air cargo out of Indonesia.
 
 Indonesia-side transhippers, in list order:
 

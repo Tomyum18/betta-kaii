@@ -52,6 +52,10 @@ The first version stays at `/` or `/index.html`. The Alibaba storefront stays at
 - Open Graph uses the existing logo file `alibaba/og-logo.png` (780×400). A dedicated share image can replace it later. The URL of that image must be updated with the domain.
 - JSON-LD has no street address. The page names Jakarta as the export origin, not as a published street address.
 
-## Currency note
+## Confirmed price and JBG wording
 
-The storefront shows `$2.50–$7.00` and does not spell out the currency. JSON-LD uses `USD` because the price is written with `$`. Confirm the currency before launch.
+David confirmed these facts for the SEO and GEO copy:
+
+- The range is USD $2.50–$7.00. Public SEO wording says USD, and JSON-LD keeps `priceCurrency` as `USD`.
+- That range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper.
+- JBG Transhipping is listed first because it has the most complete destination-transhipper network. Betta Kaii is not on an exclusive term with JBG.
