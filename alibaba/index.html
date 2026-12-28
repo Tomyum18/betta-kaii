@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Alibaba site only. To connect customer chat or PayPal later, fill CHAT_WIDGET_ID and PAYPAL_PAYMENT_URL in window.BETTA_KAII_CONNECT, just above the chatbox near the end of this file. Leave both empty until those accounts exist. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -780,7 +781,7 @@ tr.out td{background:#FFF6F5}
 .chat-status{font-size:.78rem;color:#c9cedb}
 .chat-head .close{margin-left:auto;color:var(--ink)}
 .chat-avatar{width:38px;height:38px;border-radius:50%;background:var(--mag);display:grid;place-items:center;flex:none}
-.chat-log{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--bg);min-height:140px}
+.chat-log{flex:1 1 auto;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--bg);min-height:72px}
 .chat-msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:.92rem;line-height:1.4}
 .chat-msg p{margin:0}
 .chat-sys{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
@@ -793,14 +794,26 @@ tr.out td{background:#FFF6F5}
 .chat-fish .sku{display:block;font-size:.74rem}
 .chat-about{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .chat-fish-clear{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--slate)}
-.chat-form{padding:12px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.chat-form{padding:12px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px;flex:0 1 auto;overflow:auto;max-height:min(58vh,420px)}
 .chat-form textarea{width:100%;resize:vertical;min-height:70px;border:1px solid var(--line-2);border-radius:10px;padding:9px 11px;font:inherit;font-size:.92rem}
 .chat-actions{display:flex;gap:8px;flex-wrap:wrap}
-.chat-actions .btn{flex:1 1 auto;padding:9px 12px}
+.chat-actions .btn{flex:1 1 calc(50% - 8px);padding:9px 12px;white-space:normal;text-align:center}
 .chat-note{margin:0;font-size:.76rem;color:var(--slate);line-height:1.4}
 .chat-note a{color:var(--mag-d)}
+.chat-status.is-local{color:#f3c6d8}
+.paypal-slot{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.paypal-status{margin:0;font-size:.88rem;font-weight:600;color:var(--amber)}
+.paypal-status.is-ready{color:var(--green)}
+.paypal-help{margin:0;font-size:.84rem;color:var(--slate);line-height:1.45}
+.btn-paypal{background:#003087;color:#fff}
+.btn-paypal:hover{background:#001f5c}
+.btn-paypal.is-offline{background:#5c6b82}
+.btn-paypal.is-offline:hover{background:#4b596e}
+.paypal-box{margin-top:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.paypal-box h2{font-size:1.25rem;margin:6px 0 8px}
+.paypal-box p{margin:0;color:var(--slate);font-size:.92rem;max-width:62ch}
 @media (max-width:900px){.ali-steps{grid-template-columns:1fr 1fr}.ali-steps>.btn{grid-column:1/-1;justify-self:start}}
-@media (max-width:600px){.ali-steps{grid-template-columns:1fr}.chat-fab{right:12px;bottom:12px;padding:13px;width:50px;height:50px;justify-content:center}.chat-fab span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.chat-fab .ic{width:24px;height:24px}.chat-panel{right:8px;left:8px;bottom:8px;width:auto;max-height:calc(100vh - 16px)}.prod-actions{flex-wrap:wrap}.prod-actions .btn{flex:1 1 100%}}
+@media (max-width:600px){.ali-steps{grid-template-columns:1fr}.chat-fab{right:12px;bottom:12px;padding:13px;width:50px;height:50px;justify-content:center}.chat-fab span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.chat-fab .ic{width:24px;height:24px}.chat-panel{right:8px;left:8px;bottom:8px;width:auto;max-height:calc(100vh - 16px)}.prod-actions{flex-wrap:wrap}.prod-actions .btn{flex:1 1 100%}.paypal-box{padding:18px 16px}.paypal-box .btn,.paypal-slot .btn{width:100%}.chat-actions .btn{flex:1 1 100%}.chat-form{max-height:none;overflow:visible}.chat-panel{overflow:auto}.chat-form textarea{min-height:52px}.chat-log{max-height:28vh}}
 </style>
 </head>
 <body>
@@ -905,7 +918,7 @@ tr.out td{background:#FFF6F5}
       <div class="ali-steps">
         <div class="ali-step"><span class="ali-n">1</span><div><b>Browse</b><span>Every betta shows the price range $2.50 – $7.00.</span></div></div>
         <div class="ali-step"><span class="ali-n">2</span><div><b>Chat with Betta Kaii</b><span>Tell us which fish, how many, and your country.</span></div></div>
-        <div class="ali-step"><span class="ali-n">3</span><div><b>Get a quotation</b><span>We send your quotation. You approve it, then pay as described in How to Buy.</span></div></div>
+        <div class="ali-step"><span class="ali-n">3</span><div><b>Get a quotation</b><span>We send your quotation. You approve it, then pay Payment 1 to Betta Kaii. The PayPal button for that payment is on How to Buy and is not connected yet.</span></div></div>
         <button type="button" class="btn btn-primary ali-chat-btn" data-chat=""><svg class="ic ic-sm"><use href="#i-chat"/></svg>Chat with Betta Kaii</button>
       </div>
     </div>
@@ -1060,9 +1073,14 @@ tr.out td{background:#FFF6F5}
           <div class="pc-head"><span class="pc-k">Payment 1</span><h3>Paid to Betta Kaii</h3></div>
           <dl>
             <div><dt>Who you pay</dt><dd>Betta Kaii, the seller in Indonesia.</dd></div>
-            <div><dt>When you pay</dt><dd>Before the export schedule date, after we confirm your order request.</dd></div>
+            <div><dt>When you pay</dt><dd>After you approve the quotation, and before the export schedule date.</dd></div>
             <div><dt>What it covers</dt><dd>The price of your fish plus the Indonesia-side export shipping fee: conditioning, packing, quarantine and air cargo from Jakarta to your Destination Transhipper's hands.</dd></div>
           </dl>
+          <div class="paypal-slot">
+            <p class="paypal-status" id="paypalStatus">PayPal is not connected yet. This button will not take a payment.</p>
+            <button type="button" class="btn btn-paypal is-offline" id="paypalBtn">Pay Payment 1 with PayPal</button>
+            <p class="paypal-help">Use PayPal only after you approve the quotation, and only for Payment 1 to Betta Kaii: the fish price plus the Indonesia export fee. Payment 2 is paid to your Destination Transhipper and is not a PayPal payment to Betta Kaii.</p>
+          </div>
         </div>
         <div class="pay-card pc-2">
           <div class="pc-head"><span class="pc-k">Payment 2</span><h3>Paid to Destination Transhipper</h3></div>
@@ -1238,17 +1256,58 @@ tr.out td{background:#FFF6F5}
 <aside class="drawer drawer-wide" id="orderDrawer" role="dialog" aria-modal="true" aria-label="Order details" hidden></aside>
 
 
+<!--
+  BETTA KAII CONNECTION SETTINGS — Alibaba site only
+  Fill in these two values later. Leave a value empty until that account exists.
+  Empty values do not send a chat message and do not take a payment.
+
+  CHAT_WIDGET_ID
+    One value that turns on hosted customer chat.
+    Leave empty to keep the inquiry chat below. Until hosted chat is connected,
+    the customer can email or WhatsApp the full message, including any attached fish.
+    Those links open the customer's own email or WhatsApp app with the text filled in.
+    The customer still has to press Send there. This website does not send the message.
+    After you create the chat account, paste ONE of:
+      Crisp: the Website ID
+        example shape: 00000000-0000-0000-0000-000000000000
+      Tawk.to: the Property ID and Widget ID, joined with a slash
+        example shape: 64f0aaaaaaaaaaaaaaaaaaaa/1habcdefg
+    Save this file. The existing Chat with Betta Kaii buttons then open that hosted chat.
+
+  PAYPAL_PAYMENT_URL
+    One value that lets the PayPal button open PayPal.
+    Leave empty: the button stays on How to Buy, says PayPal is not connected,
+    and does not take a payment.
+    After the PayPal account is ready, paste the PayPal link customers should open
+    for Payment 1 only, after they approve a quotation. A PayPal.Me link is enough:
+      https://www.paypal.com/paypalme/YourPayPalName
+    Payment 1 is the fish price plus the Indonesia export fee.
+    Payment 2 is paid to the Destination Transhipper and does not use this button.
+    Do not put bank account details on this page.
+-->
+<script>
+window.BETTA_KAII_CONNECT = {
+  CHAT_WIDGET_ID: '',
+  PAYPAL_PAYMENT_URL: ''
+};
+</script>
+
 <!-- Alibaba-model chatbox -->
 <button type="button" class="chat-fab ali-chat-btn" id="chatFab" data-chat="" aria-label="Chat with Betta Kaii" aria-controls="chatPanel"><svg class="ic"><use href="#i-chat"/></svg><span>Chat with Betta Kaii</span></button>
 <section class="chat-panel" id="chatPanel" role="dialog" aria-modal="false" aria-labelledby="chatTitle" hidden>
-  <div class="chat-head"><div class="chat-avatar"><svg class="ic"><use href="#i-fish"/></svg></div><div><h2 id="chatTitle">Chat with Betta Kaii</h2><span class="chat-status">Inquiry chat · quotation after we know what you need</span></div><button type="button" class="close" id="chatClose" aria-label="Close chat"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="chat-head"><div class="chat-avatar"><svg class="ic"><use href="#i-fish"/></svg></div><div><h2 id="chatTitle">Chat with Betta Kaii</h2><span class="chat-status is-local" id="chatStatus">On-site chat not connected</span></div><button type="button" class="close" id="chatClose" aria-label="Close chat"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="chat-log" id="chatLog" aria-live="polite"></div>
   <div class="chat-fish" id="chatFish" hidden></div>
   <form class="chat-form" id="chatForm">
     <label class="sr" for="chatInput">Your message</label>
-    <textarea id="chatInput" rows="3" placeholder="Write your message: fish, quantity, your country…"></textarea>
-    <div class="chat-actions"><button type="submit" class="btn btn-dark btn-sm" id="chatAdd">Add to chat</button><button type="button" class="btn btn-outline btn-sm" id="chatCopy">Copy message</button><a class="btn btn-primary btn-sm" id="chatIg" href="https://www.instagram.com/kaii.betta/" target="_blank" rel="noopener noreferrer">Send on Instagram</a></div>
-    <p class="chat-note" id="chatNote">This chat is saved only in your browser and is <b>not sent to Betta Kaii automatically</b>. Copy your message and send it to us on Instagram <a href="https://www.instagram.com/kaii.betta/" target="_blank" rel="noopener noreferrer">@kaii.betta</a>.</p>
+    <textarea id="chatInput" rows="2" placeholder="Write your message: fish, quantity, your country…"></textarea>
+    <div class="chat-actions">
+      <a class="btn btn-primary btn-sm" id="chatEmail" href="mailto:bettakai20@gmail.com">Email Betta Kaii</a>
+      <a class="btn btn-teal btn-sm" id="chatWa" href="https://wa.me/6281290309399" target="_blank" rel="noopener noreferrer">WhatsApp Betta Kaii</a>
+      <button type="button" class="btn btn-outline btn-sm" id="chatCopy">Copy full message</button>
+      <button type="submit" class="btn btn-dark btn-sm" id="chatAdd">Save draft</button>
+    </div>
+    <p class="chat-note" id="chatNote">On-site chat is <b>not connected yet</b>. Email or WhatsApp opens with the full message filled in, including the attached fish name, SKU, and category. You still press Send in that app. This website does not send it. Instagram <a href="https://www.instagram.com/kaii.betta/" target="_blank" rel="noopener noreferrer">@kaii.betta</a> and Facebook open without the message, so copy the full message first.</p>
   </form>
 </section>
 
@@ -1755,7 +1814,7 @@ const CHECKLIST={
     'Find your Destination Transhipper on the Transhippers page and confirm they serve your area.',
     'Ask your Destination Transhipper about the export schedule and their fees for your country.',
     'Send your order request with your country and appointed transhipper.',
-    'Make Payment 1 to Betta Kaii (fish price + Indonesia export fee) before the export schedule date.',
+    'After you approve the quotation, make Payment 1 to Betta Kaii (fish price + Indonesia export fee) before the export schedule date.',
     'Make Payment 2 directly to your Destination Transhipper (freight, import, handling and delivery) before delivery.',
     'Keep your shipment details so you can follow tracking with the transhippers.'
   ],
@@ -1765,7 +1824,7 @@ const CHECKLIST={
     'Confirm your Destination Transhipper and any import permit requirements for live ornamental fish in your country.',
     'Confirm the export schedule so your shipment fits your store\'s receiving days.',
     'Agree wholesale pricing and shipping arrangements with Betta Kaii.',
-    'Make Payment 1 to Betta Kaii (fish price + Indonesia export fee) before the export schedule date.',
+    'After you approve the quotation, make Payment 1 to Betta Kaii (fish price + Indonesia export fee) before the export schedule date.',
     'Make Payment 2 directly to your Destination Transhipper (freight, import, handling and delivery) before delivery.'
   ]
 };
@@ -2795,25 +2854,39 @@ function checkoutDoneHtml(x){
 
 $('#yr').textContent=new Date().getFullYear();
 
-/* ================= Alibaba-model chatbox (Dec 25, 2026) ================= */
+/* ================= Alibaba-model chat + PayPal placeholders ================= */
+const CONNECT=window.BETTA_KAII_CONNECT||{};
+const CHAT_WIDGET_ID=String(CONNECT.CHAT_WIDGET_ID||'').trim();
+const PAYPAL_PAYMENT_URL=String(CONNECT.PAYPAL_PAYMENT_URL||'').trim();
 const CHAT_KEY='bettaKaii.alibaba.chat.v1';
 const PRICE_RANGE='$2.50 – $7.00';
 let chat={msgs:[],fishId:null};
+let hostedChat={provider:'',ready:false,failed:false,pending:null};
 try{const c=JSON.parse(localStorage.getItem(CHAT_KEY)||'null');if(c&&Array.isArray(c.msgs)){chat.msgs=c.msgs.filter(m=>m&&typeof m.text==='string');chat.fishId=c.fishId||null;}}catch(e){}
 function saveChat(){try{localStorage.setItem(CHAT_KEY,JSON.stringify(chat));}catch(e){}}
 function chatFishObj(){return chat.fishId?fishById(chat.fishId):null;}
 function chatTime(t){try{return new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return '';}}
+function chatWidgetSpec(id){
+  if(!id||!/^[A-Za-z0-9/_-]+$/.test(id))return null;
+  if(id.indexOf('/')!==-1){
+    const parts=id.split('/');
+    if(parts.length===2&&parts[0]&&parts[1])return {provider:'tawk',propertyId:parts[0],widgetId:parts[1]};
+    return null;
+  }
+  return {provider:'crisp',websiteId:id};
+}
+function hostedChatWanted(){return !!chatWidgetSpec(CHAT_WIDGET_ID)&&!hostedChat.failed;}
 function renderChat(){
   const log=$('#chatLog');
-  const intro='<div class="chat-msg chat-sys"><b>Betta Kaii</b><p>Hi! Tell us which betta you are interested in, the quantity, and your country. We will reply with a quotation. Every betta is shown at '+PRICE_RANGE+'.</p></div>';
-  log.innerHTML=intro+chat.msgs.map(m=>'<div class="chat-msg chat-me"><p>'+esc(m.text).replace(/\n/g,'<br>')+'</p><span class="chat-meta">Saved in this browser · not sent · '+esc(chatTime(m.at))+'</span></div>').join('');
+  const intro='<div class="chat-msg chat-sys"><b>Betta Kaii</b><p>On-site chat is not connected yet. Write the fish, quantity, and your country, then use Email or WhatsApp. Those open with the full message filled in, including any attached fish. You still press Send there. Every betta is shown at '+PRICE_RANGE+'.</p></div>';
+  log.innerHTML=intro+chat.msgs.map(m=>'<div class="chat-msg chat-me"><p>'+esc(m.text).replace(/\n/g,'<br>')+'</p><span class="chat-meta">Draft saved in this browser · not sent from this page · '+esc(chatTime(m.at))+'</span></div>').join('');
   log.scrollTop=log.scrollHeight;
   const f=chatFishObj();const box=$('#chatFish');
   if(f){box.hidden=false;box.innerHTML='<img src="'+imgOf(f)+'" alt=""><div><span class="chat-about">Asking about</span><b>'+esc(f.name)+'</b><span class="sku">'+esc(f.sku)+' · '+esc(f.category)+' · '+PRICE_RANGE+'</span></div><button type="button" class="chat-fish-clear" id="chatFishClear" aria-label="Remove this fish from the chat">'+icon('i-x','ic ic-sm')+'</button>';}
   else{box.hidden=true;box.innerHTML='';}
 }
 function chatDraftFor(f){return f?'Hi Betta Kaii, I am interested in '+f.name+' ('+f.sku+', '+f.category+'). Quantity: \nMy country: \n':'Hi Betta Kaii, I would like a quotation. Fish I am interested in: \nQuantity: \nMy country: \n';}
-function openChat(id){
+function openLocalChat(id){
   const dm=$('#detailModal');if(dm&&!dm.hidden)closeModal(dm);
   const f=id?fishById(id):null;
   if(f)chat.fishId=f.id;
@@ -2823,42 +2896,171 @@ function openChat(id){
   renderChat();
   const inp=$('#chatInput');
   if(f||!inp.value.trim())inp.value=chatDraftFor(f||chatFishObj());
+  refreshChatHandoffLinks();
   setTimeout(()=>{inp.focus();try{inp.setSelectionRange(inp.value.length,inp.value.length);}catch(e){}},60);
 }
-function closeChat(){const p=$('#chatPanel');p.classList.remove('show');$('#chatFab').classList.remove('is-open');setTimeout(()=>{p.hidden=true;},200);}
+function closeChat(){const p=$('#chatPanel');if(!p)return;p.classList.remove('show');$('#chatFab').classList.remove('is-open');setTimeout(()=>{p.hidden=true;},200);}
+function chatFishLines(){
+  const f=chatFishObj();
+  if(!f)return '';
+  return 'Attached fish:\nName: '+f.name+'\nSKU: '+f.sku+'\nCategory: '+f.category;
+}
 function chatOutgoing(){
   const typed=$('#chatInput').value.trim();
-  if(typed)return typed;
-  if(chat.msgs.length)return chat.msgs[chat.msgs.length-1].text;
-  return '';
+  const saved=chat.msgs.length?chat.msgs[chat.msgs.length-1].text:'';
+  const body=typed||saved;
+  const fish=chatFishLines();
+  if(!body&&!fish)return '';
+  if(fish&&(!body||body.indexOf(chatFishObj().sku)===-1))return (body?body+'\n\n':'')+fish;
+  return body;
+}
+function chatHandoffReady(){
+  const t=chatOutgoing();
+  if(!t){toast('Write a message first.');return '';}
+  return t;
+}
+function refreshChatHandoffLinks(){
+  const t=chatOutgoing();
+  const email=$('#chatEmail');const wa=$('#chatWa');
+  if(email)email.href='mailto:bettakai20@gmail.com?subject='+encodeURIComponent('Betta Kaii inquiry')+'&body='+encodeURIComponent(t||'');
+  if(wa)wa.href='https://wa.me/6281290309399?text='+encodeURIComponent(t||'');
+}
+function hideHostedBubble(){
+  try{
+    if(hostedChat.provider==='crisp'&&window.$crisp)window.$crisp.push(['do','chat:hide']);
+    if(hostedChat.provider==='tawk'&&window.Tawk_API&&typeof window.Tawk_API.hideWidget==='function')window.Tawk_API.hideWidget();
+  }catch(e){}
+}
+function openHostedChat(id){
+  const f=id?fishById(id):null;
+  const draft=chatDraftFor(f);
+  try{
+    if(hostedChat.provider==='crisp'&&window.$crisp){
+      window.$crisp.push(['do','chat:show']);
+      window.$crisp.push(['do','chat:open']);
+      if(f)window.$crisp.push(['set','message:text',[draft]]);
+      return true;
+    }
+    if(hostedChat.provider==='tawk'&&window.Tawk_API&&typeof window.Tawk_API.maximize==='function'){
+      if(typeof window.Tawk_API.showWidget==='function')window.Tawk_API.showWidget();
+      window.Tawk_API.maximize();
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+function markHostedChatReady(provider){
+  hostedChat.provider=provider;hostedChat.ready=true;hostedChat.failed=false;
+  hideHostedBubble();
+  const fab=$('#chatFab');if(fab)fab.classList.remove('is-open');
+  closeChat();
+  if(hostedChat.pending!=null){const id=hostedChat.pending;hostedChat.pending=null;openHostedChat(id);}
+}
+function loadHostedChat(){
+  const spec=chatWidgetSpec(CHAT_WIDGET_ID);
+  if(!spec)return;
+  hostedChat.provider=spec.provider;
+  if(spec.provider==='crisp'){
+    window.$crisp=window.$crisp||[];
+    window.CRISP_WEBSITE_ID=spec.websiteId;
+    window.$crisp.push(['on','session:loaded',function(){markHostedChatReady('crisp');}]);
+    const s=document.createElement('script');
+    s.src='https://client.crisp.chat/l.js';s.async=true;
+    s.onerror=function(){hostedChat.failed=true;hostedChat.ready=false;};
+    document.head.appendChild(s);
+  }else{
+    window.Tawk_API=window.Tawk_API||{};
+    window.Tawk_LoadStart=new Date();
+    window.Tawk_API.onLoad=function(){markHostedChatReady('tawk');};
+    const s=document.createElement('script');
+    s.src='https://embed.tawk.to/'+spec.propertyId+'/'+spec.widgetId;
+    s.async=true;s.charset='UTF-8';s.setAttribute('crossorigin','*');
+    s.onerror=function(){hostedChat.failed=true;hostedChat.ready=false;};
+    document.head.appendChild(s);
+  }
+  setTimeout(function(){
+    if(hostedChat.ready)return;
+    hostedChat.failed=true;
+    if(hostedChat.pending!=null){const id=hostedChat.pending;hostedChat.pending=null;openLocalChat(id);}
+  },10000);
+}
+function openChat(id){
+  if(hostedChat.ready){openHostedChat(id||'');return;}
+  if(hostedChatWanted()){hostedChat.pending=id||'';toast('Opening customer chat…');return;}
+  openLocalChat(id);
+}
+function paypalUrlReady(url){
+  try{
+    const u=new URL(url);
+    if(u.protocol!=='https:')return false;
+    const host=u.hostname.toLowerCase();
+    return host==='paypal.com'||host==='www.paypal.com'||host==='paypal.me'||host==='www.paypal.me';
+  }catch(e){return false;}
+}
+function renderPayPal(){
+  const btn=$('#paypalBtn');const status=$('#paypalStatus');
+  if(!btn||!status)return;
+  if(paypalUrlReady(PAYPAL_PAYMENT_URL)){
+    status.textContent='PayPal is connected. This button opens PayPal for Payment 1 to Betta Kaii.';
+    status.classList.add('is-ready');
+    btn.classList.remove('is-offline');
+    btn.textContent='Pay Payment 1 with PayPal';
+  }else{
+    status.textContent='PayPal is not connected yet. This button will not take a payment.';
+    status.classList.remove('is-ready');
+    btn.classList.add('is-offline');
+    btn.textContent='Pay Payment 1 with PayPal';
+  }
+}
+function onPayPalClick(){
+  if(!paypalUrlReady(PAYPAL_PAYMENT_URL)){
+    toast('PayPal is not connected yet. No payment was taken.');
+    return;
+  }
+  window.open(PAYPAL_PAYMENT_URL,'_blank','noopener,noreferrer');
 }
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-chat]');
   if(c){e.preventDefault();openChat(c.dataset.chat||'');return;}
+  if(e.target.closest('#paypalBtn')){e.preventDefault();onPayPalClick();return;}
   if(e.target.closest('#chatClose')){closeChat();return;}
-  if(e.target.closest('#chatFishClear')){chat.fishId=null;saveChat();renderChat();return;}
+  if(e.target.closest('#chatFishClear')){chat.fishId=null;saveChat();renderChat();refreshChatHandoffLinks();return;}
   if(e.target.closest('#chatCopy')){
-    const t=chatOutgoing();
-    if(!t){toast('Write a message first.');return;}
-    const done=()=>{toast('Message copied. Paste it into Instagram @kaii.betta to send it.');};
-    const fallback=()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(x){}ta.remove();if(ok)done();else{$('#chatInput').focus();$('#chatInput').select();toast('Copy the selected text manually.');}};
+    const t=chatHandoffReady();
+    if(!t)return;
+    const done=()=>{toast('Full message copied, including any attached fish. It was not sent. Paste it yourself.');};
+    const fallback=()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(x){}ta.remove();if(ok)done();else{$('#chatInput').focus();$('#chatInput').select();toast('Copy the selected text manually. It has not been sent.');}};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fallback);else fallback();
     return;
   }
-  if(e.target.closest('#chatIg')){
-    const t=$('#chatInput').value.trim();
-    if(t){chat.msgs.push({text:t,at:Date.now(),fishId:chat.fishId});saveChat();renderChat();}
-    toast('Instagram opened. Your message is not sent automatically: paste it there.');
+  const mail=e.target.closest('#chatEmail');
+  if(mail){
+    const t=chatHandoffReady();
+    if(!t){e.preventDefault();return;}
+    refreshChatHandoffLinks();
+    toast('Email opened with the full message filled in. Press Send in your email app. This website has not sent it.');
+    return;
+  }
+  const wa=e.target.closest('#chatWa');
+  if(wa){
+    const t=chatHandoffReady();
+    if(!t){e.preventDefault();return;}
+    refreshChatHandoffLinks();
+    toast('WhatsApp opened with the full message filled in. Press Send in WhatsApp. This website has not sent it.');
     return;
   }
 });
 $('#chatForm').addEventListener('submit',e=>{
   e.preventDefault();
-  const t=$('#chatInput').value.trim();if(!t){toast('Write a message first.');return;}
-  chat.msgs.push({text:t,at:Date.now(),fishId:chat.fishId});saveChat();renderChat();
-  toast('Saved in this browser. Not sent yet: copy it and send it on Instagram.');
+  const t=$('#chatInput').value.trim();if(!t){toast('Write a draft first.');return;}
+  chat.msgs.push({text:t,at:Date.now(),fishId:chat.fishId});saveChat();renderChat();refreshChatHandoffLinks();
+  toast('Draft saved in this browser. It was not sent. Use Email or WhatsApp to hand it to Betta Kaii.');
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#chatPanel').hidden)closeChat();});
+$('#chatInput').addEventListener('input',refreshChatHandoffLinks);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#chatPanel')&&!$('#chatPanel').hidden)closeChat();});
+renderPayPal();
+refreshChatHandoffLinks();
+loadHostedChat();
 
 reconcileCart();
 updateCartBadge();
