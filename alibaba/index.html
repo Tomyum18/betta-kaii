@@ -1508,7 +1508,7 @@ function applyRoute(){
   $('#mobileNav').classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false');
   if(route.page==='collections'){colState.cat=route.cat||'All';renderCollections();}
   if(route.page==='home') renderHome();
-  if(route.page==='dashboard') renderDashboard();
+  if(route.page==='dashboard'){if(typeof closeChat==='function')closeChat();renderDashboard();}
   if(route.page==='transhippers') renderTranshippers();
   if(route.page==='checkout') renderCheckout();
   if(route.page==='account') renderAccount(route.view);
@@ -2887,7 +2887,7 @@ const CHAT_STAFF_KEY='bettaKaii.alibaba.chat.staff.v1';
 const PRICE_RANGE='$2.50 – $7.00';
 let chat={msgs:[],fishId:null};
 let chatLive={configured:false,checked:false,session:null,messages:[],poll:null,sending:false};
-let chatInbox={token:'',conversations:[],activeId:'',detail:null,unread:0,error:'',loading:false,poll:null};
+let chatInbox={token:'',conversations:[],activeId:'',detail:null,unread:0,error:'',loading:false,poll:null,loadSeq:0};
 try{const c=JSON.parse(localStorage.getItem(CHAT_KEY)||'null');if(c&&Array.isArray(c.msgs)){chat.msgs=c.msgs.filter(m=>m&&typeof m.text==='string');chat.fishId=c.fishId||null;}}catch(e){}
 try{const s=JSON.parse(localStorage.getItem(CHAT_SESSION_KEY)||'null');if(s&&s.token)chatLive.session=s;}catch(e){}
 try{chatInbox.token=sessionStorage.getItem(CHAT_STAFF_KEY)||'';}catch(e){}
@@ -3198,19 +3198,77 @@ function renderChatInbox(){
       '<form id="chatReplyForm" class="chat-reply-form"><label class="sr" for="chatReplyInput">Reply</label><textarea id="chatReplyInput" rows="3" placeholder="Write a reply…"></textarea>'+
       '<div class="chat-reply-tools"><label class="btn btn-outline btn-sm">Attach PDF or picture<input type="file" id="chatReplyFile" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" hidden></label><span class="muted" id="chatReplyFileName"></span><button type="submit" class="btn btn-primary btn-sm">Send reply</button></div></form>';
   }
+  const draft=captureReplyDraft();
   root.innerHTML='<div class="chat-inbox"><div class="panel chat-inbox-list"><div class="panel-head"><h3>Conversations</h3><button type="button" class="btn btn-ghost btn-xs" id="chatInboxLogout">Sign out</button></div>'+list+'</div><div class="panel chat-inbox-thread">'+thread+'</div></div>';
+  restoreReplyDraft(draft);
   const log=$('#chatThreadLog');if(log){log.scrollTop=log.scrollHeight;hydrateChatImages(log,chatInbox.token);}
+}
+function captureReplyDraft(){
+  const input=$('#chatReplyInput');
+  const file=$('#chatReplyFile');
+  if(!input&&!file)return null;
+  return {
+    text:input?input.value:'',
+    file:file&&file.files&&file.files[0]?file.files[0]:null,
+    focus:document.activeElement===input,
+    start:input?input.selectionStart:null,
+    end:input?input.selectionEnd:null
+  };
+}
+function restoreReplyDraft(draft){
+  if(!draft)return;
+  const input=$('#chatReplyInput');
+  const file=$('#chatReplyFile');
+  const name=$('#chatReplyFileName');
+  if(input){
+    input.value=draft.text||'';
+    if(draft.focus){
+      input.focus();
+      try{if(draft.start!=null)input.setSelectionRange(draft.start,draft.end==null?draft.start:draft.end);}catch(e){}
+    }
+  }
+  if(file&&draft.file&&typeof DataTransfer!=='undefined'){
+    try{
+      const dt=new DataTransfer();
+      dt.items.add(draft.file);
+      file.files=dt.files;
+      if(name)name.textContent=draft.file.name;
+    }catch(e){}
+  }
+}
+function inboxListHtml(){
+  return (chatInbox.conversations||[]).map(c=>{
+    return '<button type="button" class="chat-inbox-item'+(c.id===chatInbox.activeId?' active':'')+(c.unread?' unread':'')+'" data-chat-open="'+esc(c.id)+'">'+
+      '<span class="chat-inbox-top"><b>'+esc(c.customerName)+'</b>'+(c.unread?'<span class="chat-unread">Unread</span>':'')+'</span>'+
+      '<small>'+esc(c.contactKind==='email'?'Email':'WhatsApp')+' · '+esc(c.contact)+'</small>'+
+      '<span class="chat-inbox-preview">'+esc(c.lastMessagePreview||'No messages yet')+'</span>'+
+      (c.fish?'<span class="chat-inbox-fish">'+esc(c.fish.name||'')+' · '+esc(c.fish.sku||'')+'</span>':'')+
+      '</button>';
+  }).join('')||'<p class="chat-inbox-pad">No customer conversations yet.</p>';
+}
+function inboxListKey(){
+  return (chatInbox.conversations||[]).map(c=>[c.id,c.unread?'1':'0',c.lastMessagePreview||'',c.customerName||''].join('|')).join('\n')+'#'+chatInbox.unread;
 }
 async function loadInbox(){
   if(!chatInbox.token||!chatLive.configured)return;
   try{
     const data=await chatRequest('inbox',{token:chatInbox.token});
+    const before=inboxListKey();
     chatInbox.conversations=data.conversations||[];
     chatInbox.unread=data.unread||0;
     chatInbox.error='';
     if(chatInbox.activeId)await loadInboxConversation(chatInbox.activeId,true);
     else if(route.page==='dashboard'&&dashTab==='chat')renderChatInbox();
     const count=$('#tabChatN');if(count)count.textContent=chatInbox.unread?String(chatInbox.unread):'';
+    if(before!==inboxListKey()&&$('#chatReplyForm')){
+      const list=$('.chat-inbox-list');
+      if(list){
+        const head=list.querySelector('.panel-head');
+        list.innerHTML='';
+        if(head)list.appendChild(head);
+        list.insertAdjacentHTML('beforeend',inboxListHtml());
+      }
+    }
   }catch(e){
     if(e.status===401){chatInbox.token='';saveStaffToken();chatInbox.error='Sign in again to open the chat inbox.';}
     if(route.page==='dashboard'&&dashTab==='chat')renderChatInbox();
@@ -3218,12 +3276,21 @@ async function loadInbox(){
 }
 async function loadInboxConversation(id,quiet){
   chatInbox.activeId=id;
+  const seq=++chatInbox.loadSeq;
   try{
     const data=await chatRequest('conversation',{token:chatInbox.token,query:{id}});
+    if(seq!==chatInbox.loadSeq)return;
+    const sameOpen=quiet&&$('#chatReplyForm')&&chatInbox.detail&&chatInbox.detail.conversation&&chatInbox.detail.conversation.id===id;
+    const prevIds=sameOpen?(chatInbox.detail.messages||[]).map(m=>m.id).join(','):'';
+    const nextIds=(data.messages||[]).map(m=>m.id).join(',');
     chatInbox.detail=data;
     await chatRequest('read',{method:'POST',token:chatInbox.token,body:{id}});
     const row=(chatInbox.conversations||[]).find(c=>c.id===id);if(row)row.unread=false;
     chatInbox.unread=(chatInbox.conversations||[]).filter(c=>c.unread).length;
+    if(sameOpen&&prevIds===nextIds){
+      const count=$('#tabChatN');if(count)count.textContent=chatInbox.unread?String(chatInbox.unread):'';
+      return;
+    }
     if(!quiet||route.page==='dashboard')renderChatInbox();
   }catch(e){
     chatInbox.error=e.message||'Could not open that conversation.';
@@ -3301,6 +3368,9 @@ document.addEventListener('submit',e=>{
     const send=file?readFileAsAttachment(file):Promise.resolve(null);
     send.then(attachment=>chatRequest('reply',{method:'POST',token:chatInbox.token,body:{id:chatInbox.activeId,body:text,attachment}})).then(data=>{
       if(!data||!data.delivered){toast('The reply was not delivered.');return;}
+      const input=$('#chatReplyInput');if(input)input.value='';
+      const file=$('#chatReplyFile');if(file)file.value='';
+      const name=$('#chatReplyFileName');if(name)name.textContent='';
       return loadInboxConversation(chatInbox.activeId);
     }).catch(err=>toast(err.message||'The reply was not delivered.'));
   }
