@@ -1,0 +1,19 @@
+# Betta Kaii — repository-root robots.txt
+# REAL DOMAIN: replace https://tomyum18.github.io/betta-kaii with the real origin.
+# Full checklist: alibaba/DOMAIN.md
+#
+# Google reads robots.txt only from the host root.
+# On the current GitHub project URL (https://tomyum18.github.io/betta-kaii/) this file is NOT the host
+# robots.txt, because the host root is https://tomyum18.github.io/.
+# It becomes effective when a custom domain points at this repository.
+# If the real domain serves only the alibaba/ folder, publish alibaba/robots.txt
+# as /robots.txt instead of this file.
+#
+# The first version of the site (root index.html) is intentionally not listed
+# in the sitemap. This file does not change that page.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://tomyum18.github.io/betta-kaii/sitemap.xml
+# Factual summary for language models: https://tomyum18.github.io/betta-kaii/llms.txt

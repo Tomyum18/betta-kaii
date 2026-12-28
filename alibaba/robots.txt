@@ -1,0 +1,12 @@
+# Betta Kaii — use this file as /robots.txt when the alibaba/ folder is the website root.
+# REAL DOMAIN: replace https://tomyum18.github.io/betta-kaii/alibaba with the real origin, and point Sitemap at that origin's sitemap.xml.
+# Full checklist: DOMAIN.md in this folder.
+#
+# While the site is hosted at https://tomyum18.github.io/betta-kaii/alibaba/, Google still will not read this file as
+# robots.txt, because robots.txt is read from the host root only.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://tomyum18.github.io/betta-kaii/alibaba/sitemap.xml
+# Factual summary for language models: https://tomyum18.github.io/betta-kaii/alibaba/llms.txt
