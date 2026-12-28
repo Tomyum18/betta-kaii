@@ -37,8 +37,12 @@ function dashboardPassword() {
   return env('DASHBOARD_PASSWORD');
 }
 
+function initialDashboardPassword() {
+  return dashboardPassword() || '123456';
+}
+
 function sessionSecret() {
-  return env('CHAT_SESSION_SECRET') || dashboardPassword();
+  return env('CHAT_SESSION_SECRET') || dashboardPassword() || serviceKey() || (localStoreEnabled() ? 'local-chat-session' : '');
 }
 
 function localStoreEnabled() {
@@ -46,8 +50,26 @@ function localStoreEnabled() {
 }
 
 function chatConfigured() {
-  if (localStoreEnabled()) return !!dashboardPassword();
-  return !!(supabaseUrl() && serviceKey() && dashboardPassword());
+  if (localStoreEnabled()) return true;
+  return !!(supabaseUrl() && serviceKey());
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 32).toString('hex');
+  return 'scrypt$' + salt + '$' + hash;
+}
+
+function verifyPasswordHash(password, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !parts[1] || !parts[2]) return false;
+  const hash = crypto.scryptSync(String(password), parts[1], 32).toString('hex');
+  return timingSafeEqual(hash, parts[2]);
+}
+
+function settingsTableMissing(err) {
+  const text = JSON.stringify((err && (err.detail || err.message)) || '');
+  return /chat_settings|schema cache|does not exist|PGRST205|42P01/i.test(text);
 }
 
 function allowedOrigins() {
@@ -268,7 +290,10 @@ function filesDir() {
 
 function loadLocal() {
   try {
-    return JSON.parse(fs.readFileSync(storePath(), 'utf8'));
+    const store = JSON.parse(fs.readFileSync(storePath(), 'utf8'));
+    store.conversations = Array.isArray(store.conversations) ? store.conversations : [];
+    store.messages = Array.isArray(store.messages) ? store.messages : [];
+    return store;
   } catch (e) {
     return { conversations: [], messages: [] };
   }
@@ -500,6 +525,57 @@ function requireStaff(req) {
   }
 }
 
+async function readStoredPasswordHash() {
+  if (localStoreEnabled()) {
+    const hash = loadLocal().passwordHash;
+    return hash ? String(hash) : '';
+  }
+  try {
+    const rows = await sbSelect('chat_settings', 'id=eq.dashboard&select=password_hash');
+    return rows && rows[0] && rows[0].password_hash ? String(rows[0].password_hash) : '';
+  } catch (err) {
+    if (settingsTableMissing(err)) return '';
+    throw err;
+  }
+}
+
+async function writeStoredPasswordHash(passwordHash) {
+  if (localStoreEnabled()) {
+    const store = loadLocal();
+    store.passwordHash = passwordHash;
+    saveLocal(store);
+    return;
+  }
+  try {
+    await sb('/rest/v1/chat_settings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({
+        id: 'dashboard',
+        password_hash: passwordHash,
+        updated_at: new Date().toISOString()
+      })
+    });
+  } catch (err) {
+    if (settingsTableMissing(err)) {
+      const missing = new Error('Run supabase/password.sql before changing the inbox password.');
+      missing.status = 503;
+      throw missing;
+    }
+    throw err;
+  }
+}
+
+async function passwordMatches(password) {
+  const stored = await readStoredPasswordHash();
+  if (stored) return verifyPasswordHash(password, stored);
+  const initial = initialDashboardPassword();
+  return !!initial && timingSafeEqual(sha256(password), sha256(initial));
+}
+
 function notConfigured(res) {
   send(res, 503, {
     configured: false,
@@ -600,10 +676,28 @@ async function handle(req, res, action) {
     if (action === 'login' && req.method === 'POST') {
       const body = await readBody(req);
       const password = String(body.password || '');
-      if (!dashboardPassword() || !timingSafeEqual(sha256(password), sha256(dashboardPassword()))) {
+      if (!(await passwordMatches(password))) {
         return send(res, 401, { error: 'That password is not correct.' });
       }
       return send(res, 200, { token: signStaffToken() });
+    }
+
+    if (action === 'password' && req.method === 'POST') {
+      requireStaff(req);
+      const body = await readBody(req);
+      const currentPassword = String(body.currentPassword || '');
+      const newPassword = String(body.newPassword || '');
+      if (!(await passwordMatches(currentPassword))) {
+        return send(res, 401, { error: 'The current password is not correct.' });
+      }
+      if (newPassword.length < 6 || newPassword.length > 120) {
+        return send(res, 400, { error: 'The new password must be 6 to 120 characters.' });
+      }
+      if (newPassword === currentPassword) {
+        return send(res, 400, { error: 'Choose a new password that is different from the current one.' });
+      }
+      await writeStoredPasswordHash(hashPassword(newPassword));
+      return send(res, 200, { changed: true });
     }
 
     if (action === 'inbox' && req.method === 'GET') {

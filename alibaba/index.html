@@ -818,6 +818,8 @@ tr.out td{background:#FFF6F5}
 .chat-inbox-pad,.chat-login-form{padding:18px 20px}
 .chat-login-form{display:grid;gap:12px;max-width:420px}
 .chat-login-error{margin:0;color:var(--red);font-size:.86rem}
+.chat-password-ok{margin:0;color:var(--green);font-size:.86rem}
+.chat-inbox-tools{display:flex;gap:6px;flex-wrap:wrap}
 .chat-thread-empty,.chat-thread-head{padding:16px 18px}
 .chat-thread-head{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .chat-thread-head small{display:block;color:var(--slate)}
@@ -2887,7 +2889,7 @@ const CHAT_STAFF_KEY='bettaKaii.alibaba.chat.staff.v1';
 const PRICE_RANGE='$2.50 – $7.00';
 let chat={msgs:[],fishId:null};
 let chatLive={configured:false,checked:false,session:null,messages:[],poll:null,sending:false};
-let chatInbox={token:'',conversations:[],activeId:'',detail:null,unread:0,error:'',loading:false,poll:null,loadSeq:0};
+let chatInbox={token:'',conversations:[],activeId:'',detail:null,unread:0,error:'',loading:false,poll:null,loadSeq:0,passwordOpen:false,passwordError:'',passwordOk:''};
 try{const c=JSON.parse(localStorage.getItem(CHAT_KEY)||'null');if(c&&Array.isArray(c.msgs)){chat.msgs=c.msgs.filter(m=>m&&typeof m.text==='string');chat.fishId=c.fishId||null;}}catch(e){}
 try{const s=JSON.parse(localStorage.getItem(CHAT_SESSION_KEY)||'null');if(s&&s.token)chatLive.session=s;}catch(e){}
 try{chatInbox.token=sessionStorage.getItem(CHAT_STAFF_KEY)||'';}catch(e){}
@@ -3175,7 +3177,7 @@ function renderChatInbox(){
     return;
   }
   if(!chatInbox.token){
-    root.innerHTML='<div class="panel chat-login"><div class="panel-head"><h3>Chat inbox login</h3></div><form id="chatLoginForm" class="chat-login-form"><p>Sign in to read customer conversations and reply. This login protects the chat inbox.</p><label>Password<input type="password" id="chatDashPassword" autocomplete="current-password" required></label><button type="submit" class="btn btn-primary">Open chat inbox</button>'+(chatInbox.error?'<p class="chat-login-error">'+esc(chatInbox.error)+'</p>':'')+'</form></div>';
+    root.innerHTML='<div class="panel chat-login"><div class="panel-head"><h3>Chat inbox login</h3></div><form id="chatLoginForm" class="chat-login-form"><p>Sign in to read customer conversations and reply. This login protects the chat inbox. After you sign in, you can change the password.</p><label>Password<input type="password" id="chatDashPassword" autocomplete="current-password" required></label><button type="submit" class="btn btn-primary">Open chat inbox</button>'+(chatInbox.error?'<p class="chat-login-error">'+esc(chatInbox.error)+'</p>':'')+'</form></div>';
     return;
   }
   const list=(chatInbox.conversations||[]).map(c=>{
@@ -3199,7 +3201,8 @@ function renderChatInbox(){
       '<div class="chat-reply-tools"><label class="btn btn-outline btn-sm">Attach PDF or picture<input type="file" id="chatReplyFile" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" hidden></label><span class="muted" id="chatReplyFileName"></span><button type="submit" class="btn btn-primary btn-sm">Send reply</button></div></form>';
   }
   const draft=captureReplyDraft();
-  root.innerHTML='<div class="chat-inbox"><div class="panel chat-inbox-list"><div class="panel-head"><h3>Conversations</h3><button type="button" class="btn btn-ghost btn-xs" id="chatInboxLogout">Sign out</button></div>'+list+'</div><div class="panel chat-inbox-thread">'+thread+'</div></div>';
+  const passwordForm=chatInbox.passwordOpen?'<form id="chatPasswordForm" class="chat-login-form"><p>Change the inbox password. The current password is required. The new password is stored on the server.</p><label>Current password<input type="password" id="chatPasswordCurrent" autocomplete="current-password" required></label><label>New password<input type="password" id="chatPasswordNew" autocomplete="new-password" minlength="6" required></label><label>Confirm new password<input type="password" id="chatPasswordConfirm" autocomplete="new-password" minlength="6" required></label><div class="chat-reply-tools"><button type="submit" class="btn btn-primary btn-sm">Save new password</button><button type="button" class="btn btn-outline btn-sm" id="chatPasswordCancel">Cancel</button></div>'+(chatInbox.passwordError?'<p class="chat-login-error">'+esc(chatInbox.passwordError)+'</p>':'')+(chatInbox.passwordOk?'<p class="chat-password-ok">'+esc(chatInbox.passwordOk)+'</p>':'')+'</form>':'';
+  root.innerHTML='<div class="chat-inbox"><div class="panel chat-inbox-list"><div class="panel-head"><h3>Conversations</h3><div class="chat-inbox-tools"><button type="button" class="btn btn-ghost btn-xs" id="chatInboxPassword">Change password</button><button type="button" class="btn btn-ghost btn-xs" id="chatInboxLogout">Sign out</button></div></div>'+(chatInbox.passwordOpen?passwordForm:list)+'</div><div class="panel chat-inbox-thread">'+thread+'</div></div>';
   restoreReplyDraft(draft);
   const log=$('#chatThreadLog');if(log){log.scrollTop=log.scrollHeight;hydrateChatImages(log,chatInbox.token);}
 }
@@ -3257,6 +3260,10 @@ async function loadInbox(){
     chatInbox.conversations=data.conversations||[];
     chatInbox.unread=data.unread||0;
     chatInbox.error='';
+    if(chatInbox.passwordOpen){
+      const count=$('#tabChatN');if(count)count.textContent=chatInbox.unread?String(chatInbox.unread):'';
+      return;
+    }
     if(chatInbox.activeId)await loadInboxConversation(chatInbox.activeId,true);
     else if(route.page==='dashboard'&&dashTab==='chat')renderChatInbox();
     const count=$('#tabChatN');if(count)count.textContent=chatInbox.unread?String(chatInbox.unread):'';
@@ -3318,7 +3325,9 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#chatFishClear')){chat.fishId=null;saveChat();renderChat();refreshChatHandoffLinks();return;}
   const fileBtn=e.target.closest('[data-chat-file]');
   if(fileBtn){openChatFile(fileBtn.getAttribute('data-chat-file'),fileBtn.getAttribute('data-chat-token'));return;}
-  if(e.target.closest('#chatInboxLogout')){chatInbox.token='';chatInbox.detail=null;chatInbox.activeId='';saveStaffToken();renderChatInbox();return;}
+  if(e.target.closest('#chatInboxLogout')){chatInbox.token='';chatInbox.detail=null;chatInbox.activeId='';chatInbox.passwordOpen=false;chatInbox.passwordError='';chatInbox.passwordOk='';saveStaffToken();renderChatInbox();return;}
+  if(e.target.closest('#chatInboxPassword')){chatInbox.passwordOpen=true;chatInbox.passwordError='';chatInbox.passwordOk='';renderChatInbox();return;}
+  if(e.target.closest('#chatPasswordCancel')){chatInbox.passwordOpen=false;chatInbox.passwordError='';chatInbox.passwordOk='';renderChatInbox();return;}
   const open=e.target.closest('[data-chat-open]');
   if(open){loadInboxConversation(open.getAttribute('data-chat-open'));return;}
   if(e.target.closest('#chatCopy')){
@@ -3347,6 +3356,23 @@ document.addEventListener('click',e=>{
   }
 });
 document.addEventListener('submit',e=>{
+  if(e.target&&e.target.id==='chatPasswordForm'){
+    e.preventDefault();
+    const currentPassword=$('#chatPasswordCurrent').value;
+    const newPassword=$('#chatPasswordNew').value;
+    const confirmPassword=$('#chatPasswordConfirm').value;
+    if(newPassword!==confirmPassword){chatInbox.passwordError='The new passwords do not match.';chatInbox.passwordOk='';renderChatInbox();return;}
+    chatRequest('password',{method:'POST',token:chatInbox.token,body:{currentPassword,newPassword}}).then(()=>{
+      chatInbox.passwordError='';
+      chatInbox.passwordOk='Password changed. The old password no longer opens the inbox.';
+      renderChatInbox();
+    }).catch(err=>{
+      chatInbox.passwordOk='';
+      chatInbox.passwordError=err.message||'The password was not changed.';
+      renderChatInbox();
+    });
+    return;
+  }
   if(e.target&&e.target.id==='chatLoginForm'){
     e.preventDefault();
     const password=$('#chatDashPassword').value;
