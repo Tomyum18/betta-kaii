@@ -1,0 +1,143 @@
+# Betta Kaii
+
+> Betta Kaii lists Indonesian bettas for collectors and fish stores. The catalogue has 14 tail types. Every betta shows a fish price range of $2.50–$7.00, and the final price is by quotation. International orders are exported from Jakarta through an Indonesia-side transhipper to a Destination Transhipper. Tagline: It's always betta to be togetha.
+
+This is the alibaba-folder copy. While the storefront is at https://tomyum18.github.io/betta-kaii/alibaba/, both this file and https://tomyum18.github.io/betta-kaii/llms.txt describe the same business. If the alibaba folder becomes the website root, publish this file as /llms.txt and update the placeholder URLs.
+
+Facts below are taken from the Betta Kaii Alibaba storefront. Placeholder site URL: https://tomyum18.github.io/betta-kaii/alibaba/. Replace it with the real domain before launch. See https://tomyum18.github.io/betta-kaii/alibaba/DOMAIN.md.
+
+## What Betta Kaii sells
+
+Betta Kaii is a marketplace for Indonesian bettas. It serves international collectors and wholesale fish stores. Fish are listed individually with a photo and a tail-type category. The storefront describes the fish as show-grade Indonesian bettas.
+
+Collectors can pick individual fish, give their country and appointed transhipper, and receive confirmation of availability and export timing. Fish stores can choose Wholesale, combine several categories, and receive a reply with wholesale pricing and shipping arrangements. The storefront shows $2.50–$7.00 on every betta, and the final price is by quotation.
+
+## Price
+
+Every betta on the storefront shows the price range $2.50–$7.00. The final price is by quotation. The storefront writes this range with a $ sign and does not spell out the currency.
+
+Payment 1 is paid to Betta Kaii after the buyer approves the quotation. Payment 1 covers the fish price plus the Indonesia-side export fee: conditioning, packing, quarantine, and air cargo from Jakarta to the Destination Transhipper. The PayPal button is intended for Payment 1 only. PayPal is not connected yet, and the button does not take a payment.
+
+Payment 2 is paid directly to the Destination Transhipper before delivery. It covers freight, import fees and handling, and delivery or hub pickup, as arranged with that transhipper. Payment 2 is not a payment to Betta Kaii. The buyer should agree Payment 2 with the Destination Transhipper before ordering.
+
+An order request on the website is a request, not a payment.
+
+## Tail types
+
+The 14 tail types, in the order used on the site:
+
+- Plakat: Short fins, bold patterns
+- Halfmoon: 180° tail spread
+- Double Tail Halfmoon: Halfmoon with the tail split into two lobes
+- Rosetail: Halfmoon with extra-full, ruffled fin edges
+- Veiltail: Long, flowing tail that drapes downward
+- Double Tail Veiltail: Veiltail with the tail split into two lobes
+- Feather Tail: Fine fin rays that extend past the tail edge
+- Crowntail: Spiky, crown-like fin rays
+- King Crowntail: Crowntail with longer, branching fin rays
+- Roseear: Roseear tail type
+- Dumbo Ear Plakat: Large pectoral fins with a short plakat tail
+- Dumbo Ear Halfmoon: Large pectoral fins with a halfmoon tail
+- Wild Betta: Smaragdina, Mahachai, Imbellis
+- Alien: Shortfin, Veiltail, Halfmoon, DTHM, Samurai
+
+## Gallery listings currently shown
+
+These are the gallery listings currently published in the storefront catalogue. Each one shows $2.50–$7.00, with the final price by quotation. Availability is confirmed in the quotation.
+
+- Crowntail Royal Blue (BK-CT-001), Crowntail, grade label Show Grade. Deep royal blue crowntail with extended fin rays that give the tail its crown shape.
+- Dumbo Ear Lavender Pink (BK-DE-002), Dumbo Ear Halfmoon, grade label Show Grade. Soft lavender and pink dumbo ear with large, pale pectoral fins and a full halfmoon-style tail.
+- Giant Copper Candy HMPK (BK-GH-003), Plakat, grade label Show Grade. Copper-bodied giant halfmoon plakat with candy patterning and warm orange fins.
+- Halfmoon Red Teal (BK-HM-004), Halfmoon, grade label Show Grade. Red and teal halfmoon with a broad, rounded tail spread.
+- Plakat Koi Galaxy (BK-PK-005), Plakat, grade label Show Grade. Short-finned plakat with a koi-style red, white and blue pattern.
+- Wild Type Betta Mahachaiensis (BK-WT-006), Wild Betta, grade label Wild. Wild-type Betta mahachaiensis with iridescent blue-green scaling and dark fins edged in colour.
+
+## How buying works
+
+International ornamental-fish orders from Indonesia go through transhippers. An Indonesia-side transhipper ships from Jakarta to the buyer's Destination Transhipper. The Destination Transhipper clears import and delivers the fish or arranges pickup. Betta Kaii does not ship these international orders directly to the buyer's address.
+
+The six published steps are:
+
+1. Choose and reserve on Betta Kaii. Browse Collections, pick your fish, and choose the Destination Transhipper in your country.
+2. Payment 1 to Betta Kaii. Fish price plus the Indonesia-side export, packing and quarantine fee, paid after you approve the quotation and before the export schedule date.
+3. Indonesia export handoff. Betta Kaii conditions and packs your fish, then hands them to an Indonesia-side transhipper for air cargo export from Jakarta.
+4. Arrival and customs clearance. Your Destination Transhipper receives the shipment at their airport, handles import permits and customs, then inspects and rebags the fish.
+5. Payment 2 to the Destination Transhipper. Your share of international freight, the import and handling fee, and local courier, paid directly to your Destination Transhipper.
+6. Doorstep delivery or pickup. Your Destination Transhipper sends the fish overnight locally, or arranges pickup.
+
+Exports follow the transhipper's schedule, usually 1–3 shipments a month. Betta Kaii confirms timing for the order.
+
+Transhipping policy published on the site:
+
+- The transhipping cost covers shipping from Jakarta to the transhipper's appointed place.
+- The buyer pays the seller the fish cost and shipping cost before the shipping date.
+- The buyer pays freight, import fees and delivery cost directly to their appointed transhipper before delivery.
+- The Indonesia-side transhipper may open and check the fish before shipment.
+- DOA (Death on Arrival): the seller replaces the fish and the buyer pays the shipping and handling cost again.
+- DIT (Death in Transit): the seller replaces the fish and the transhipper covers shipping the replacement to the same transhipper.
+- Transhippers care for the fish during transit and rebag them when needed before delivery.
+
+## Transhippers
+
+There are 10 Indonesia-side transhippers. JBG Transhipping is listed first. JBG is not exclusive: nine other Indonesia-side transhippers are listed, and a buyer is not limited to JBG. Indonesia-side transhippers handle quarantine, documentation, and air cargo out of Indonesia.
+
+Indonesia-side transhippers, in list order:
+
+1. JBG Transhipping. Indonesia.
+2. Moi-b Transhipping. Indonesia. Place: Bekasi. Serves: Thailand, Mexico, India, USA.
+3. MinaQu (PT Mina Akuatik Nusantara). Indonesia. Place: Bogor, Jawa Barat.
+4. Hermanus Haryanto Transhipping (Hermanus Haryanto). Indonesia. Place: Jakarta. Serves: Europe, South Korea, Dominican Republic, India, USA, Singapore, Hong Kong, Philippines, Brunei, Thailand, Taiwan, Mexico, Malaysia, UK, Japan, Canada, UAE.
+5. IbNu Inu SwaNdaru. Indonesia. Place: Bandung. Serves: South Korea.
+6. Mohan Raj. Indonesia.
+7. Sevender. Indonesia. Place: Jakarta.
+8. Quality Goldfish Farm (Renza Lohardjo). Indonesia. Place: Jakarta.
+9. Louis Aquamax. Indonesia. Place: Gading Serpong, Tangerang.
+10. EmporiumShowcase Id. Indonesia. Place: Jakarta. Serves: Australia.
+
+There are 24 Destination Transhippers across 19 countries and regions. Some also name neighbouring countries they serve. The 19 directory labels are: Australia, Brunei Darussalam, Canada, Dominican Republic, Europe - Poland, Europe - Germany, Japan, Malaysia, Mexico, Philippines, Peru, South Korea, Singapore, Taiwan, Thailand, United Arab Emirates - Dubai, United Kingdom, United States (USA), Vietnam.
+
+Destination Transhippers, in directory order:
+
+1. Fishchick Aquatics (Jodi-Lea Matheson). Australia. Brisbane, Queensland.
+2. Liam Aitken (Betta Bud). Australia. Melbourne, Victoria.
+3. PHZ & Co (Pg Abdul Haadi Pg Hj Zohaini). Brunei Darussalam. RPN Lambak Kanan.
+4. Denny Stamos. Canada. Montreal, Quebec.
+5. Ramon Peralta. Dominican Republic.
+6. Flower Fish (Dariusz Tomasiak). Europe - Poland. Serves: EU COUNTRIES.
+7. Jan Saßmann. Europe - Germany. Serves: Austria, Belgium, Bulgaria, Hungary, Czech Republic, Denmark, Estonia, Finland, France, Germany, Croatia, Ireland, Italy, Lithuania, Luxembourg, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Spain, Sweden, Greece.
+8. Bettashop Fortune (Ishizu Hiroki). Japan. Osaka.
+9. Tiffany Mae Dalisay Kato. Japan. Osaka.
+10. Premium Betta Gallery Malaysia (PBGM). Malaysia. Puchong, Selangor.
+11. Ks Romancetan. Malaysia. Skudai, Johor.
+12. Lule Horn. Mexico.
+13. Gerald Prodon (Gerger Prodon). Philippines. Meycauayan City, Bulacan.
+14. Antonio Quijano. Peru. Serves: Peru, Colombia, Chile, Bolivia, Ecuador, Brazil.
+15. SmileAqua Trade (Park, Kyung Soo). South Korea.
+16. Tan Aquarium (Kenny Seaw). Singapore.
+17. LV Betta Taiwan (Lee's Vision Betta) (Cheng Chung Li). Taiwan. Serves: Taiwan, China.
+18. Preecha Ammara / Ong Ammara. Thailand.
+19. Green Desert Aquarium (GDA). United Arab Emirates - Dubai. Karama, Dubai.
+20. Lisa Bradshaw. United Kingdom.
+21. MTF Aquatics. United Kingdom.
+22. Joel Fernandez. United States (USA). Miami, Florida. Serves: USA, Puerto Rico, Costa Rica, Panama, Dominican Republic, Trinidad & Tobago, Virgin Island.
+23. Edy Tamtama. United States (USA). New Jersey. Serves: USA, Puerto Rico.
+24. Tran Thanh Tuan. Vietnam. Ho Chi Minh City.
+
+Contact details for each transhipper are published on the storefront Transhippers page and on the buyer facts page.
+
+## How to inquire
+
+Tell Betta Kaii which fish, how many, and your country. Email bettakai20@gmail.com. WhatsApp https://wa.me/6281290309399. On-site chat is not connected yet. The chat panel can open email or WhatsApp with the message filled in. The buyer still presses Send. The website does not send the message.
+
+Instagram: https://www.instagram.com/kaii.betta/ (@kaii.betta). Facebook: https://www.facebook.com/profile.php?id=100079663698026. TikTok: https://www.tiktok.com/@bettakaii.premium (@bettakaii.premium). Instagram and Facebook open without the prefilled message.
+
+## Pages
+
+- [Betta Kaii storefront](https://tomyum18.github.io/betta-kaii/alibaba/): Interactive catalogue, chat panel, How to Buy, and transhipper directory.
+- [Buyer facts](https://tomyum18.github.io/betta-kaii/alibaba/facts.html): Plain HTML summary of tail types, gallery listings, price, two-payment buying, and transhippers.
+- [llms.txt](https://tomyum18.github.io/betta-kaii/alibaba/llms.txt): This factual summary.
+
+## Optional
+
+- [How to Buy on the storefront](https://tomyum18.github.io/betta-kaii/alibaba/#howtobuy): Two-payment flow. This hash opens the How to Buy view in a browser that runs the page script.
+- [Transhippers on the storefront](https://tomyum18.github.io/betta-kaii/alibaba/#transhippers): Interactive directory.
