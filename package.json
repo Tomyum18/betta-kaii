@@ -1,0 +1,8 @@
+{
+  "name": "betta-kaii",
+  "private": true,
+  "description": "Betta Kaii Alibaba site with built-in customer chat",
+  "scripts": {
+    "dev": "node scripts/dev-server.js"
+  }
+}
