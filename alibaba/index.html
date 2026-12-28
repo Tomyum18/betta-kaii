@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Alibaba site only. Built-in customer chat uses the server API. If CHAT_API_BASE is empty, the page calls /api/chat on this site. PayPal stays disconnected until PAYPAL_PAYMENT_URL is filled in window.BETTA_KAII_CONNECT. -->
+<!-- Alibaba site only. Built-in customer chat uses the server API. If CHAT_API_BASE is empty, the page calls /api/chat on this site. Midtrans stays disconnected until MIDTRANS_PAYMENT_URL is filled in window.BETTA_KAII_CONNECT with a real Midtrans payment-link URL. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -1835,19 +1835,19 @@ tr.out td{background:#FFF6F5}
 .chat-reply-form textarea{width:100%;border:1px solid var(--line-2);border-radius:10px;padding:9px 11px;font:inherit}
 .chat-reply-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media (max-width:900px){.chat-inbox{grid-template-columns:1fr}}
-.paypal-slot{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-.paypal-status{margin:0;font-size:.88rem;font-weight:600;color:var(--amber)}
-.paypal-status.is-ready{color:var(--green)}
-.paypal-help{margin:0;font-size:.84rem;color:var(--slate);line-height:1.45}
-.btn-paypal{background:#003087;color:#fff}
-.btn-paypal:hover{background:#001f5c}
-.btn-paypal.is-offline{background:#5c6b82}
-.btn-paypal.is-offline:hover{background:#4b596e}
-.paypal-box{margin-top:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
-.paypal-box h2{font-size:1.25rem;margin:6px 0 8px}
-.paypal-box p{margin:0;color:var(--slate);font-size:.92rem;max-width:62ch}
+.midtrans-slot{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.midtrans-status{margin:0;font-size:.88rem;font-weight:600;color:var(--amber)}
+.midtrans-status.is-ready{color:var(--green)}
+.midtrans-help{margin:0;font-size:.84rem;color:var(--slate);line-height:1.45}
+.btn-midtrans{background:#002754;color:#fff}
+.btn-midtrans:hover{background:#001a38}
+.btn-midtrans.is-offline{background:#5c6b82}
+.btn-midtrans.is-offline:hover{background:#4b596e}
+.midtrans-box{margin-top:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.midtrans-box h2{font-size:1.25rem;margin:6px 0 8px}
+.midtrans-box p{margin:0;color:var(--slate);font-size:.92rem;max-width:62ch}
 @media (max-width:900px){.ali-steps{grid-template-columns:1fr 1fr}.ali-steps>.btn{grid-column:1/-1;justify-self:start}}
-@media (max-width:600px){.ali-steps{grid-template-columns:1fr}.chat-fab{right:12px;bottom:12px;padding:13px;width:50px;height:50px;justify-content:center}.chat-fab span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.chat-fab .ic{width:24px;height:24px}.chat-panel{right:8px;left:8px;bottom:8px;width:auto;max-height:calc(100vh - 16px)}.prod-actions{flex-wrap:wrap}.prod-actions .btn{flex:1 1 100%}.paypal-box{padding:18px 16px}.paypal-box .btn,.paypal-slot .btn{width:100%}.chat-actions .btn{flex:1 1 100%}.chat-form{max-height:none;overflow:visible}.chat-panel{overflow:auto}.chat-form textarea{min-height:52px}.chat-log{max-height:28vh}}
+@media (max-width:600px){.ali-steps{grid-template-columns:1fr}.chat-fab{right:12px;bottom:12px;padding:13px;width:50px;height:50px;justify-content:center}.chat-fab span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.chat-fab .ic{width:24px;height:24px}.chat-panel{right:8px;left:8px;bottom:8px;width:auto;max-height:calc(100vh - 16px)}.prod-actions{flex-wrap:wrap}.prod-actions .btn{flex:1 1 100%}.midtrans-box{padding:18px 16px}.midtrans-box .btn,.midtrans-slot .btn{width:100%}.chat-actions .btn{flex:1 1 100%}.chat-form{max-height:none;overflow:visible}.chat-panel{overflow:auto}.chat-form textarea{min-height:52px}.chat-log{max-height:28vh}}
 
 /* Buyer facts: crawlable catalogue, price, buying, and transhipper text. */
 .bk-facts{border-top:1px solid var(--line)}
@@ -1988,7 +1988,7 @@ tr.out td{background:#FFF6F5}
       <div class="ali-steps">
         <div class="ali-step"><span class="ali-n">1</span><div><b>Browse</b><span>Every betta shows the price range $2.50 – $7.00.</span></div></div>
         <div class="ali-step"><span class="ali-n">2</span><div><b>Chat with Betta Kaii</b><span>Tell us which fish, how many, and your country.</span></div></div>
-        <div class="ali-step"><span class="ali-n">3</span><div><b>Get a quotation</b><span>We send your quotation. You approve it, then pay Payment 1 to Betta Kaii. The PayPal button for that payment is on How to Buy and is not connected yet.</span></div></div>
+        <div class="ali-step"><span class="ali-n">3</span><div><b>Get a quotation</b><span>We send your quotation. You approve it, then pay Payment 1 to Betta Kaii. The Midtrans button for that payment is on How to Buy and is not connected yet.</span></div></div>
         <button type="button" class="btn btn-primary ali-chat-btn" data-chat=""><svg class="ic ic-sm"><use href="#i-chat"/></svg>Chat with Betta Kaii</button>
       </div>
     </div>
@@ -2075,8 +2075,8 @@ tr.out td{background:#FFF6F5}
 </div>
 <h3>How buying works</h3>
 <p>Buying bettas from Indonesia involves two transhippers: one on the Indonesia side that exports the fish, and one in the buyer's country that clears import and delivers them. That is why the buyer pays twice, once to Betta Kaii and once to the Destination Transhipper.</p>
-<p><strong>Payment 1, paid to Betta Kaii.</strong> Betta Kaii is the seller in Indonesia. The buyer pays after approving the quotation, and before the export schedule date. Payment 1 covers the price of the fish plus the Indonesia-side export shipping fee: conditioning, packing, quarantine, and air cargo from Jakarta to the Destination Transhipper's hands. The PayPal button on How to Buy is intended for Payment 1 only. PayPal is not connected yet, and that button does not take a payment.</p>
-<p><strong>Payment 2, paid to the Destination Transhipper.</strong> The buyer pays the Destination Transhipper in or serving their country, directly, before the fish are delivered. The buyer should agree the total fee with that transhipper before placing the order. Payment 2 covers freight, import fees and handling, and delivery to the buyer's address, or hub pickup, as arranged with the transhipper. Payment 2 is not a PayPal payment to Betta Kaii.</p>
+<p><strong>Payment 1, paid to Betta Kaii.</strong> Betta Kaii is the seller in Indonesia. The buyer pays after approving the quotation, and before the export schedule date. Payment 1 covers the price of the fish plus the Indonesia-side export shipping fee: conditioning, packing, quarantine, and air cargo from Jakarta to the Destination Transhipper's hands. The Midtrans button on How to Buy is intended for Payment 1 only. Midtrans is not connected yet, and that button does not take a payment. The Midtrans payment link is sent after the quotation is approved, and the charge is in Indonesian rupiah. Catalogue prices stay in USD.</p>
+<p><strong>Payment 2, paid to the Destination Transhipper.</strong> The buyer pays the Destination Transhipper in or serving their country, directly, before the fish are delivered. The buyer should agree the total fee with that transhipper before placing the order. Payment 2 covers freight, import fees and handling, and delivery to the buyer's address, or hub pickup, as arranged with the transhipper. Payment 2 is not a Midtrans payment to Betta Kaii.</p>
 <p>An order request on this site is a request, not a payment. Exports follow the transhipper's schedule, usually 1–3 shipments a month. Contact the Destination Transhipper before ordering to agree their fees.</p>
 <details>
   <summary>Six buying steps, transhipping policy, checklists, and FAQ</summary>
@@ -2622,10 +2622,10 @@ tr.out td{background:#FFF6F5}
             <div><dt>When you pay</dt><dd>After you approve the quotation, and before the export schedule date.</dd></div>
             <div><dt>What it covers</dt><dd>The price of your fish plus the Indonesia-side export shipping fee: conditioning, packing, quarantine and air cargo from Jakarta to your Destination Transhipper's hands.</dd></div>
           </dl>
-          <div class="paypal-slot">
-            <p class="paypal-status" id="paypalStatus">PayPal is not connected yet. This button will not take a payment.</p>
-            <button type="button" class="btn btn-paypal is-offline" id="paypalBtn">Pay Payment 1 with PayPal</button>
-            <p class="paypal-help">Use PayPal only after you approve the quotation, and only for Payment 1 to Betta Kaii: the fish price plus the Indonesia export fee. Payment 2 is paid to your Destination Transhipper and is not a PayPal payment to Betta Kaii.</p>
+          <div class="midtrans-slot">
+            <p class="midtrans-status" id="midtransStatus">Midtrans is not connected yet. This button will not take a payment.</p>
+            <button type="button" class="btn btn-midtrans is-offline" id="midtransBtn">Pay Payment 1 with Midtrans</button>
+            <p class="midtrans-help">Use Midtrans only after you approve the quotation, and only for Payment 1 to Betta Kaii: the fish price plus the Indonesia export fee. The Midtrans payment link is sent after the quotation is approved, and the charge is in rupiah. Payment 2 is paid to your Destination Transhipper and is not a Midtrans payment to Betta Kaii.</p>
           </div>
         </div>
         <div class="pay-card pc-2">
@@ -2817,14 +2817,18 @@ tr.out td{background:#FFF6F5}
     the chat keeps the Email and WhatsApp handoff and does not claim
     that a message was delivered.
 
-  PAYPAL_PAYMENT_URL
-    Leave empty. PayPal is not connected by the built-in chat.
-    The PayPal button stays on How to Buy and does not take a payment.
+  MIDTRANS_PAYMENT_URL
+    Leave empty. No Midtrans account or payment link exists yet.
+    The Midtrans button stays on How to Buy and does not take a payment.
+    After a Midtrans payment link exists, paste that Payment 1 link here.
+    Only a real Midtrans payment-link host is treated as connected:
+      https://app.midtrans.com/payment-links/YourPaymentLinkId
+    Midtrans charges in Indonesian rupiah. Catalogue prices stay in USD.
 -->
 <script>
 window.BETTA_KAII_CONNECT = {
   CHAT_API_BASE: '',
-  PAYPAL_PAYMENT_URL: ''
+  MIDTRANS_PAYMENT_URL: ''
 };
 </script>
 
@@ -4401,10 +4405,10 @@ function checkoutDoneHtml(x){
 
 $('#yr').textContent=new Date().getFullYear();
 
-/* ================= Alibaba-model built-in chat + PayPal placeholder ================= */
+/* ================= Alibaba-model built-in chat + Midtrans placeholder ================= */
 const CONNECT=window.BETTA_KAII_CONNECT||{};
 const CHAT_API_BASE=String(CONNECT.CHAT_API_BASE||'').trim().replace(/\/$/,'');
-const PAYPAL_PAYMENT_URL=String(CONNECT.PAYPAL_PAYMENT_URL||'').trim();
+const MIDTRANS_PAYMENT_URL=String(CONNECT.MIDTRANS_PAYMENT_URL||'').trim();
 const CHAT_KEY='bettaKaii.alibaba.chat.v1';
 const CHAT_SESSION_KEY='bettaKaii.alibaba.chat.session.v1';
 const CHAT_STAFF_KEY='bettaKaii.alibaba.chat.staff.v1';
@@ -4649,35 +4653,36 @@ async function sendLiveMessage(){
     toast((e&&e.message)||'The message was not delivered. Use Email or WhatsApp.');
   }finally{chatLive.sending=false;}
 }
-function paypalUrlReady(url){
+function midtransUrlReady(url){
   try{
     const u=new URL(url);
     if(u.protocol!=='https:')return false;
     const host=u.hostname.toLowerCase();
-    return host==='paypal.com'||host==='www.paypal.com'||host==='paypal.me'||host==='www.paypal.me';
+    if(host!=='app.midtrans.com'&&host!=='app.sandbox.midtrans.com')return false;
+    return /^\/payment-links\/[^/]+\/?$/.test(u.pathname);
   }catch(e){return false;}
 }
-function renderPayPal(){
-  const btn=$('#paypalBtn');const status=$('#paypalStatus');
+function renderMidtrans(){
+  const btn=$('#midtransBtn');const status=$('#midtransStatus');
   if(!btn||!status)return;
-  if(paypalUrlReady(PAYPAL_PAYMENT_URL)){
-    status.textContent='PayPal is connected. This button opens PayPal for Payment 1 to Betta Kaii.';
+  if(midtransUrlReady(MIDTRANS_PAYMENT_URL)){
+    status.textContent='Midtrans is connected. This button opens the Midtrans payment link for Payment 1 to Betta Kaii. The charge is in rupiah.';
     status.classList.add('is-ready');
     btn.classList.remove('is-offline');
-    btn.textContent='Pay Payment 1 with PayPal';
+    btn.textContent='Pay Payment 1 with Midtrans';
   }else{
-    status.textContent='PayPal is not connected yet. This button will not take a payment.';
+    status.textContent='Midtrans is not connected yet. This button will not take a payment.';
     status.classList.remove('is-ready');
     btn.classList.add('is-offline');
-    btn.textContent='Pay Payment 1 with PayPal';
+    btn.textContent='Pay Payment 1 with Midtrans';
   }
 }
-function onPayPalClick(){
-  if(!paypalUrlReady(PAYPAL_PAYMENT_URL)){
-    toast('PayPal is not connected yet. No payment was taken.');
+function onMidtransClick(){
+  if(!midtransUrlReady(MIDTRANS_PAYMENT_URL)){
+    toast('Midtrans is not connected yet. No payment was taken.');
     return;
   }
-  window.open(PAYPAL_PAYMENT_URL,'_blank','noopener,noreferrer');
+  window.open(MIDTRANS_PAYMENT_URL,'_blank','noopener,noreferrer');
 }
 function inboxFishHtml(fish){
   if(!fish)return '<span class="muted">No fish attached</span>';
@@ -4842,7 +4847,7 @@ function readFileAsAttachment(file){
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-chat]');
   if(c){e.preventDefault();openChat(c.dataset.chat||'');return;}
-  if(e.target.closest('#paypalBtn')){e.preventDefault();onPayPalClick();return;}
+  if(e.target.closest('#midtransBtn')){e.preventDefault();onMidtransClick();return;}
   if(e.target.closest('#chatClose')){closeChat();return;}
   if(e.target.closest('#chatFishClear')){chat.fishId=null;saveChat();renderChat();refreshChatHandoffLinks();return;}
   const fileBtn=e.target.closest('[data-chat-file]');
@@ -4938,7 +4943,7 @@ $('#chatForm').addEventListener('submit',e=>{
 });
 $('#chatInput').addEventListener('input',refreshChatHandoffLinks);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#chatPanel')&&!$('#chatPanel').hidden)closeChat();});
-renderPayPal();
+renderMidtrans();
 refreshChatHandoffLinks();
 probeChat();
 reconcileCart();

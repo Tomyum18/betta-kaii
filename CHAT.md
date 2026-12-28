@@ -17,7 +17,7 @@ GitHub Pages can publish the static pages, but it cannot run the chat API or kee
 7. Customers can read only their own conversation. The inbox requires David's password.
 8. If the database or API is not configured, Email and WhatsApp stay available, and the page does not claim delivery.
 
-Quotations, invoices, and PayPal are not part of this chat.
+Quotations, invoices, and Midtrans are not part of this chat.
 
 ## Environment variables
 

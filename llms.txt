@@ -16,7 +16,7 @@ Collectors can pick individual fish, give their country and appointed transhippe
 
 Every betta on the storefront shows the price range USD $2.50–$7.00. The final price is by quotation. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper.
 
-Payment 1 is paid to Betta Kaii after the buyer approves the quotation. Payment 1 covers the fish price plus the Indonesia-side export fee: conditioning, packing, quarantine, and air cargo from Jakarta to the Destination Transhipper. The PayPal button is intended for Payment 1 only. PayPal is not connected yet, and the button does not take a payment.
+Payment 1 is paid to Betta Kaii after the buyer approves the quotation. Payment 1 covers the fish price plus the Indonesia-side export fee: conditioning, packing, quarantine, and air cargo from Jakarta to the Destination Transhipper. The Midtrans button is intended for Payment 1 only. Midtrans is not connected yet, and the button does not take a payment. The Midtrans payment link is sent after the quotation is approved, and the charge is in Indonesian rupiah. Catalogue prices stay in USD.
 
 Payment 2 is paid directly to the Destination Transhipper before delivery. It covers freight, import fees and handling, and delivery or hub pickup, as arranged with that transhipper. Payment 2 is not a payment to Betta Kaii. The buyer should agree Payment 2 with the Destination Transhipper before ordering.
 
