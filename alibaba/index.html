@@ -1287,8 +1287,8 @@ section.block{padding:72px 0}
 .modal-sm .modal-card{width:min(620px,100%)}
 .close{position:absolute;top:14px;right:14px;z-index:3;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center}
 .detail{display:grid;grid-template-columns:1.15fr 1fr}
-.detail-media{background:#0b1220;min-height:420px}
-.detail-media img{width:100%;height:100%;object-fit:cover}
+.detail-media{background:#0b1220;min-height:420px;overflow:hidden;position:relative}
+.detail-media img,.detail-media video{display:block;width:100%;height:100%;object-fit:cover}
 .detail-body{padding:40px 36px;display:flex;flex-direction:column;gap:14px}
 .detail-body h2{font-size:2rem;font-weight:400}
 .detail-price{font-family:var(--fm);font-size:1.6rem;font-weight:600}
@@ -1464,7 +1464,8 @@ tr.out td{background:#FFF6F5}
   .fact-grid{grid-template-columns:repeat(2,1fr)}
   .two-col{grid-template-columns:1fr}
   .detail{grid-template-columns:1fr}
-  .detail-media{min-height:0;aspect-ratio:4/3}
+  .detail-media{min-height:0;aspect-ratio:4/3;max-height:70vh}
+  .detail-media img,.detail-media video{max-height:70vh}
 }
 @media (max-width:600px){
   .wrap{width:calc(100% - 32px)}
@@ -3260,7 +3261,7 @@ function addToCart(id,qty){
   if(!$('#cartDrawer').hidden)renderCart();
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-play-card]')||e.target.closest('video.prod-video')) return;
+  if(e.target.closest('[data-play-card]')) return;
   const d=e.target.closest('[data-detail]');
   if(d){openDetail(d.dataset.detail);return;}
   const a=e.target.closest('[data-add]');

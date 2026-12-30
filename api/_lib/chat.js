@@ -20,7 +20,8 @@ const VIDEO_MIME = {
   'video/3gpp': '3gp',
   'video/3gpp2': '3g2',
   'video/webm': 'webm',
-  'video/x-matroska': 'mkv'
+  'video/x-matroska': 'mkv',
+  'video/matroska': 'mkv'
 };
 const DEFAULT_ORIGINS = [
   'https://tomyum18.github.io',
@@ -510,6 +511,15 @@ async function updateConversation(id, patch) {
 async function insertMessage(row) {
   if (localStoreEnabled()) {
     const store = loadLocal();
+    if (row.attachment_path) {
+      const existing = store.messages.find((m) => m.attachment_path === row.attachment_path || m.attachment_original_path === row.attachment_path);
+      if (existing) {
+        const err = new Error('duplicate key value violates unique constraint');
+        err.status = 409;
+        err.detail = { code: '23505' };
+        throw err;
+      }
+    }
     const saved = Object.assign({
       id: localId(),
       created_at: new Date().toISOString()

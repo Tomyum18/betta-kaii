@@ -28,6 +28,32 @@ const EXT_MIME = {
   mkv: 'video/x-matroska'
 };
 
+const EXT_MIME_ALIASES = {
+  jpg: ['image/jpeg', 'image/jpg', 'image/pjpeg'],
+  jpeg: ['image/jpeg', 'image/jpg', 'image/pjpeg'],
+  png: ['image/png', 'image/x-png'],
+  webp: ['image/webp'],
+  gif: ['image/gif'],
+  pdf: ['application/pdf', 'application/x-pdf'],
+  mp4: ['video/mp4', 'video/mpeg4'],
+  m4v: ['video/mp4', 'video/x-m4v', 'video/mpeg4'],
+  mov: ['video/quicktime', 'video/mov'],
+  qt: ['video/quicktime', 'video/mov'],
+  '3gp': ['video/3gpp', 'video/3gpp2'],
+  '3gpp': ['video/3gpp', 'video/3gpp2'],
+  '3g2': ['video/3gpp2', 'video/3gpp'],
+  webm: ['video/webm'],
+  mkv: ['video/x-matroska', 'video/matroska', 'video/mkv']
+};
+
+let localWrite = Promise.resolve();
+
+function withLocalWrite(fn) {
+  const run = localWrite.then(fn, fn);
+  localWrite = run.then(() => {}, () => {});
+  return run;
+}
+
 function httpError(message, status) {
   return Object.assign(new Error(message), { status: status || 400 });
 }
@@ -55,7 +81,21 @@ function isAllowedUpload(mime, name) {
   if (!EXT_MIME[ext]) return false;
   const declared = String(mime || '').toLowerCase().trim();
   if (!declared || declared === 'application/octet-stream') return true;
-  return declared === EXT_MIME[ext];
+  return (EXT_MIME_ALIASES[ext] || [EXT_MIME[ext]]).includes(declared);
+}
+
+function shortenFileName(name) {
+  const raw = String(name || 'attachment').replace(/\s+/g, ' ').trim() || 'attachment';
+  const ext = fileExt(raw);
+  if (raw.length <= 120) return raw;
+  if (!ext) return raw.slice(0, 120);
+  const base = raw.slice(0, raw.length - ext.length - 1);
+  return base.slice(0, Math.max(1, 120 - ext.length - 1)) + '.' + ext;
+}
+
+function uniqueViolation(err) {
+  const text = JSON.stringify((err && (err.detail || err.message)) || err || '');
+  return /duplicate key|unique constraint|23505|already exists/i.test(text);
 }
 
 function signTicket(payload) {
@@ -269,6 +309,53 @@ async function readStoredTicket(jti) {
   }
 }
 
+async function claimTicket(jti) {
+  if (!jti) return true;
+  const stamp = new Date().toISOString();
+  if (chat.localStoreEnabled()) {
+    return withLocalWrite(() => {
+      const tickets = loadLocalTickets();
+      const row = tickets[jti];
+      if (!row) {
+        tickets[jti] = { messageId: null, usedAt: stamp, claimedAt: stamp };
+        saveLocalTickets(tickets);
+        return true;
+      }
+      if (row.usedAt || row.messageId || row.claimedAt) return false;
+      row.claimedAt = stamp;
+      row.usedAt = stamp;
+      saveLocalTickets(tickets);
+      return true;
+    });
+  }
+  try {
+    const data = await chat.sb('/rest/v1/chat_upload_tickets?jti=eq.' + encodeURIComponent(jti) + '&used_at=is.null', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({ used_at: stamp })
+    });
+    return Array.isArray(data) && data[0] ? true : false;
+  } catch (err) {
+    if (missingColumnError(err)) return true;
+    throw err;
+  }
+}
+
+async function waitForTicketMessage(ticket) {
+  for (let i = 0; i < 20; i++) {
+    const byPath = await findMessageByPath(ticket.path);
+    if (byPath) return byPath;
+    const stored = await readStoredTicket(ticket.jti);
+    const messageId = stored && (stored.message_id || stored.messageId);
+    if (messageId) {
+      const prior = await chat.findMessage(messageId);
+      if (prior) return prior;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return findMessageByPath(ticket.path);
+}
+
 async function markTicketUsed(jti, messageId) {
   if (!jti) return;
   if (chat.localStoreEnabled()) {
@@ -316,21 +403,29 @@ async function claimTranscode(message) {
   if (message.attachment_status !== 'pending' && !stale) return null;
   const stamp = new Date(now).toISOString();
   if (chat.localStoreEnabled()) {
-    const storePath = path.join(process.cwd(), '.data', 'chat-store.json');
-    const store = JSON.parse(fs.readFileSync(storePath, 'utf8'));
-    const row = (store.messages || []).find((m) => m.id === message.id);
-    if (!row) return null;
-    const rowLocked = row.attachment_locked_at ? Date.parse(row.attachment_locked_at) : 0;
-    const rowStale = row.attachment_status === 'processing' && (!rowLocked || now - rowLocked > TRANSCODE_LOCK_MS);
-    if (row.attachment_status !== 'pending' && !rowStale) return null;
-    row.attachment_status = 'processing';
-    row.attachment_locked_at = stamp;
-    fs.writeFileSync(storePath, JSON.stringify(store, null, 2));
-    return row;
+    return withLocalWrite(() => {
+      const storePath = path.join(process.cwd(), '.data', 'chat-store.json');
+      const store = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+      const row = (store.messages || []).find((m) => m.id === message.id);
+      if (!row) return null;
+      const rowLocked = row.attachment_locked_at ? Date.parse(row.attachment_locked_at) : 0;
+      const rowStale = row.attachment_status === 'processing' && (!rowLocked || now - rowLocked > TRANSCODE_LOCK_MS);
+      if (row.attachment_status !== 'pending' && !rowStale) return null;
+      if (stale && String(row.attachment_locked_at || '') !== String(message.attachment_locked_at || '')) return null;
+      row.attachment_status = 'processing';
+      row.attachment_locked_at = stamp;
+      fs.writeFileSync(storePath, JSON.stringify(store, null, 2));
+      return row;
+    });
   }
-  const filter = stale
+  let filter = stale
     ? 'id=eq.' + encodeURIComponent(message.id) + '&attachment_status=eq.processing'
     : 'id=eq.' + encodeURIComponent(message.id) + '&attachment_status=eq.pending';
+  if (stale) {
+    filter += message.attachment_locked_at
+      ? '&attachment_locked_at=eq.' + encodeURIComponent(message.attachment_locked_at)
+      : '&attachment_locked_at=is.null';
+  }
   const data = await chat.sb('/rest/v1/chat_messages?' + filter, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -361,10 +456,11 @@ async function handleUploadUrl(req, res) {
   if (req.method !== 'POST') return chat.send(res, 405, { error: 'Method not allowed' });
   const body = await chat.readBody(req);
   const actor = await resolveActor(req, body);
-  const name = chat.cleanText(body.name, 120) || 'attachment';
-  const mime = normalizeMime(body.mime, name);
+  const originalName = String(body.name || 'attachment');
+  const name = shortenFileName(originalName);
+  const mime = normalizeMime(body.mime, originalName);
   const size = Number(body.size || 0);
-  if (!isAllowedUpload(body.mime, name) || !mime) {
+  if (!isAllowedUpload(body.mime, originalName) || !mime) {
     return chat.send(res, 400, { error: 'Send a picture, PDF, or video. Videos can be MP4, MOV, 3GP, WebM, or MKV.' });
   }
   if (!size || size < 1) return chat.send(res, 400, { error: 'The file is empty.' });
@@ -475,9 +571,9 @@ async function handleCompleteUpload(req, res) {
       conversation: chat.publicConversation(actor.conversation)
     });
   }
-  const storedTicket = await readStoredTicket(ticket.jti);
-  if (storedTicket && (storedTicket.message_id || storedTicket.messageId)) {
-    const prior = await chat.findMessage(storedTicket.message_id || storedTicket.messageId);
+  const claimed = await claimTicket(ticket.jti);
+  if (!claimed) {
+    const prior = await waitForTicketMessage(ticket);
     if (prior) {
       return chat.send(res, 200, {
         delivered: true,
@@ -485,6 +581,7 @@ async function handleCompleteUpload(req, res) {
         conversation: chat.publicConversation(actor.conversation)
       });
     }
+    return chat.send(res, 409, { error: 'That upload is already being saved.' });
   }
   const head = await readObjectHead(ticket.path, 64);
   if (!head) return chat.send(res, 400, { error: 'The file did not finish uploading.' });
@@ -501,7 +598,14 @@ async function handleCompleteUpload(req, res) {
     return chat.send(res, 503, { error: 'Video chat needs supabase/chat-video.sql before a video can be sent.' });
   }
   const text = chat.cleanMessage(body.body);
-  const message = await insertAttachmentMessage(actor, ticket, head.size, text, schemaReady);
+  let message;
+  try {
+    message = await insertAttachmentMessage(actor, ticket, head.size, text, schemaReady);
+  } catch (err) {
+    if (!uniqueViolation(err)) throw err;
+    message = await findMessageByPath(ticket.path);
+    if (!message) throw err;
+  }
   await markTicketUsed(ticket.jti, message.id);
   const patch = {
     last_message_at: message.created_at,

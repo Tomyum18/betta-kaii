@@ -19,6 +19,13 @@ create table if not exists public.chat_upload_tickets (
   created_at timestamptz not null default now()
 );
 
+create unique index if not exists chat_upload_tickets_object_path_uidx
+  on public.chat_upload_tickets (object_path);
+
+create unique index if not exists chat_messages_attachment_path_uidx
+  on public.chat_messages (attachment_path)
+  where attachment_path is not null;
+
 alter table public.chat_upload_tickets enable row level security;
 revoke all on public.chat_upload_tickets from anon, authenticated;
 grant all on public.chat_upload_tickets to service_role;
@@ -53,7 +60,8 @@ values (
     'video/3gpp',
     'video/3gpp2',
     'video/webm',
-    'video/x-matroska'
+    'video/x-matroska',
+    'video/matroska'
   ]
 )
 on conflict (id) do update set
