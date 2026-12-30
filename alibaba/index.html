@@ -1144,6 +1144,7 @@ section.block{padding:72px 0}
 .chat-upload-status{display:block;width:100%;font-size:.8rem;color:var(--slate)}
 .chat-upload-bar{display:block;width:100%;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
 .chat-upload-bar>span{display:block;height:100%;width:0;background:#0f766e}
+.chat-upload-status[hidden],.chat-upload-bar[hidden]{display:none}
 .chat-attach{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .chat-attach input{max-width:100%}
 
@@ -4483,7 +4484,7 @@ const CHAT_STAFF_KEY='bettaKaii.alibaba.chat.staff.v1';
 const PRICE_RANGE='$2.50 – $7.00';
 let chat={msgs:[],fishId:null};
 let chatLive={configured:false,checked:false,session:null,messages:[],poll:null,sending:false};
-let chatInbox={token:'',conversations:[],activeId:'',detail:null,unread:0,error:'',loading:false,poll:null,loadSeq:0,passwordOpen:false,passwordError:'',passwordOk:''};
+let chatInbox={token:'',conversations:[],activeId:'',detail:null,unread:0,error:'',loading:false,poll:null,loadSeq:0,passwordOpen:false,passwordError:'',passwordOk:'',sending:false,sendingId:'',uploadLabel:'',uploadPct:null};
 try{const c=JSON.parse(localStorage.getItem(CHAT_KEY)||'null');if(c&&Array.isArray(c.msgs)){chat.msgs=c.msgs.filter(m=>m&&typeof m.text==='string');chat.fishId=c.fishId||null;}}catch(e){}
 try{const s=JSON.parse(localStorage.getItem(CHAT_SESSION_KEY)||'null');if(s&&s.token)chatLive.session=s;}catch(e){}
 try{chatInbox.token=sessionStorage.getItem(CHAT_STAFF_KEY)||'';}catch(e){}
@@ -4758,16 +4759,17 @@ function isLegacyChatFile(file){
   const mime=String(file.type||'').toLowerCase();
   return mime.indexOf('image/')===0||mime==='application/pdf'||/\.(jpe?g|png|webp|gif|pdf)$/.test(name);
 }
+function legacyUploadTimeoutMs(file){
+  const mb=Math.max(1,Math.ceil(((file&&file.size)||0)/(1024*1024)));
+  return 60000+mb*30000;
+}
 async function sendLegacyChatFile(file,opts){
   const attachment=await readFileAsAttachment(file);
+  const timeoutMs=legacyUploadTimeoutMs(file);
   if(opts.staff){
-    return chatRequest('reply',{method:'POST',token:opts.token,body:{id:opts.conversationId,body:opts.body||'',attachment}});
+    return chatRequest('reply',{method:'POST',token:opts.token,timeoutMs:timeoutMs,body:{id:opts.conversationId,body:opts.body||'',attachment}});
   }
-  return chatRequest('messages',{method:'POST',token:opts.token,body:{body:opts.body||'',attachment,fish:opts.fish||null}});
-}
-function chatUploadTimeoutMs(file){
-  const mb=Math.max(1,Math.ceil(((file&&file.size)||0)/(1024*1024)));
-  return Math.min(180000,Math.max(60000,30000+mb*4000));
+  return chatRequest('messages',{method:'POST',token:opts.token,timeoutMs:timeoutMs,body:{body:opts.body||'',attachment,fish:opts.fish||null}});
 }
 function setChatUploadProgress(opts,label,pct){
   const status=opts&&opts.staff?$('#chatReplyUploadStatus'):$('#chatUploadStatus');
@@ -4781,6 +4783,10 @@ function setChatUploadProgress(opts,label,pct){
     const fill=bar.querySelector('span');
     if(fill)fill.style.width=(pct==null?0:Math.max(0,Math.min(100,pct)))+'%';
   }
+  if(opts&&opts.staff){
+    chatInbox.uploadLabel=label||'';
+    chatInbox.uploadPct=pct;
+  }
 }
 function setChatSendBusy(busy,staff){
   if(staff){
@@ -4791,24 +4797,67 @@ function setChatSendBusy(busy,staff){
   const btn=$('#chatSend');
   if(btn){btn.disabled=!!busy;btn.textContent=busy?'Sending…':'Send message';}
 }
-function putChatUpload(url,file,mime,onProgress,timeoutMs){
+function putChatUpload(url,file,mime,onProgress){
   return new Promise(function(resolve,reject){
     const xhr=new XMLHttpRequest();
+    const stallMs=60000;
+    const capMs=20*60*1000;
+    let stallTimer=null;
+    let capTimer=null;
+    let settled=false;
+    function clearTimers(){
+      if(stallTimer)clearTimeout(stallTimer);
+      if(capTimer)clearTimeout(capTimer);
+      stallTimer=null;
+      capTimer=null;
+    }
+    function finish(err,value){
+      if(settled)return;
+      settled=true;
+      clearTimers();
+      if(err)reject(err);
+      else resolve(value);
+    }
+    function armStall(){
+      if(stallTimer)clearTimeout(stallTimer);
+      stallTimer=setTimeout(function(){
+        try{xhr.abort();}catch(e){}
+        finish(new Error('The file upload timed out. Try again.'));
+      },stallMs);
+    }
     xhr.open('PUT',url,true);
-    xhr.timeout=timeoutMs||60000;
     xhr.setRequestHeader('Content-Type',mime||'application/octet-stream');
     xhr.upload.onprogress=function(ev){
+      armStall();
       if(ev.lengthComputable&&onProgress)onProgress(ev.loaded,ev.total||file.size);
     };
     xhr.onload=function(){
-      if(xhr.status>=200&&xhr.status<300)resolve(xhr);
-      else reject(new Error('The file upload failed ('+xhr.status+'). Try again.'));
+      const body=String(xhr.responseText||'');
+      if((xhr.status>=200&&xhr.status<300)||xhr.status===409||/already exists|duplicate/i.test(body))finish(null,xhr);
+      else finish(new Error('The file upload failed ('+xhr.status+'). Try again.'));
     };
-    xhr.onerror=function(){reject(new Error('The file upload failed. Check your connection and try again.'));};
-    xhr.ontimeout=function(){reject(new Error('The file upload timed out. Try again.'));};
-    xhr.onabort=function(){reject(new Error('The file upload was cancelled. Try again.'));};
+    xhr.onerror=function(){finish(new Error('The file upload failed. Check your connection and try again.'));};
+    xhr.ontimeout=function(){finish(new Error('The file upload timed out. Try again.'));};
+    xhr.onabort=function(){finish(new Error('The file upload was cancelled. Try again.'));};
+    armStall();
+    capTimer=setTimeout(function(){
+      try{xhr.abort();}catch(e){}
+      finish(new Error('The file upload timed out. Try again.'));
+    },capMs);
     xhr.send(file);
   });
+}
+async function retryChatStep(label,opts,fn){
+  let lastErr=null;
+  for(let attempt=1;attempt<=2;attempt++){
+    try{return await fn();}
+    catch(e){
+      lastErr=e;
+      if(attempt===2)break;
+      setChatUploadProgress(opts,label,0);
+    }
+  }
+  throw lastErr||new Error('The file upload failed. Try again.');
 }
 function startChatTranscode(id,token,staff){
   if(!id||transcodeInFlight.has(id))return;
@@ -4825,30 +4874,26 @@ async function uploadChatFile(file,opts){
   if(file.size>CHAT_MAX_BYTES)throw new Error('Files must be 50 MB or smaller.');
   if(isLegacyChatFile(file))return sendLegacyChatFile(file,opts);
   const kind=String(file.type||'').indexOf('video/')===0||/\.(mp4|mov|3gp|webm|mkv)$/i.test(file.name||'')?'video':'file';
-  let lastErr=null;
-  for(let attempt=1;attempt<=2;attempt++){
-    try{
-      setChatUploadProgress(opts,'Preparing '+kind+' upload…',0);
-      const ticket=await chatRequest('upload-url',{method:'POST',token:opts.token,body:{name:file.name,mime:file.type,size:file.size,conversationId:opts.conversationId}});
-      let uploadUrl=ticket.uploadUrl;
-      if(ticket.local){
-        uploadUrl=chatApiOrigin()+'/api/chat/local-upload?ticket='+encodeURIComponent(ticket.ticket);
-      }
-      if(!uploadUrl)throw new Error('The file upload could not start. Try again.');
-      setChatUploadProgress(opts,'Uploading '+kind+'… 0%',0);
-      await putChatUpload(uploadUrl,file,ticket.mime||'application/octet-stream',function(loaded,total){
-        const pct=total?Math.round(loaded*100/total):0;
-        setChatUploadProgress(opts,'Uploading '+kind+'… '+pct+'%',pct);
-      },chatUploadTimeoutMs(file));
-      setChatUploadProgress(opts,'Finishing upload…',100);
-      return await chatRequest('complete-upload',{method:'POST',token:opts.token,body:{ticket:ticket.ticket,body:opts.body||'',conversationId:opts.conversationId,fish:opts.fish||null}});
-    }catch(e){
-      lastErr=e;
-      if(attempt===2)break;
-      setChatUploadProgress(opts,'Upload failed, retrying…',0);
-    }
+  setChatUploadProgress(opts,'Preparing '+kind+' upload…',0);
+  const ticket=await retryChatStep('Could not start the upload, retrying…',opts,function(){
+    return chatRequest('upload-url',{method:'POST',token:opts.token,body:{name:file.name,mime:file.type,size:file.size,conversationId:opts.conversationId}});
+  });
+  let uploadUrl=ticket.uploadUrl;
+  if(ticket.local){
+    uploadUrl=chatApiOrigin()+'/api/chat/local-upload?ticket='+encodeURIComponent(ticket.ticket);
   }
-  throw lastErr||new Error('The file upload failed. Try again.');
+  if(!uploadUrl)throw new Error('The file upload could not start. Try again.');
+  await retryChatStep('Upload failed, retrying…',opts,function(){
+    setChatUploadProgress(opts,'Uploading '+kind+'… 0%',0);
+    return putChatUpload(uploadUrl,file,ticket.mime||'application/octet-stream',function(loaded,total){
+      const pct=total?Math.round(loaded*100/total):0;
+      setChatUploadProgress(opts,'Uploading '+kind+'… '+pct+'%',pct);
+    });
+  });
+  setChatUploadProgress(opts,'Finishing upload…',100);
+  return await retryChatStep('Saving the message, retrying…',opts,function(){
+    return chatRequest('complete-upload',{method:'POST',token:opts.token,body:{ticket:ticket.ticket,body:opts.body||'',conversationId:opts.conversationId,fish:opts.fish||null}});
+  });
 }
 async function hydrateChatVideos(root,token){
   const videos=root.querySelectorAll('[data-chat-video]');
@@ -4942,7 +4987,6 @@ function inboxFishHtml(fish){
 function renderChatInbox(){
   const root=$('#tab-chat');
   if(!root)return;
-  if(chatInbox.sending&&$('#chatReplyForm'))return;
   const count=$('#tabChatN');
   if(count)count.textContent=chatInbox.unread?String(chatInbox.unread):'';
   if(!chatLive.checked){
@@ -4974,13 +5018,17 @@ function renderChatInbox(){
     }).join('');
     thread='<div class="chat-thread-head"><div><b>'+esc(c.customerName)+'</b><small>'+esc(c.contactKind==='email'?'Email':'WhatsApp')+' · '+esc(c.contact)+'</small></div>'+inboxFishHtml(c.fish)+'</div>'+
       '<div class="chat-thread-log" id="chatThreadLog">'+msgs+'</div>'+
-      '<form id="chatReplyForm" class="chat-reply-form"><label class="sr" for="chatReplyInput">Reply</label><textarea id="chatReplyInput" rows="3" placeholder="Write a reply…"></textarea>'+
+      '<form id="chatReplyForm" class="chat-reply-form" data-conversation-id="'+esc(c.id)+'"><label class="sr" for="chatReplyInput">Reply</label><textarea id="chatReplyInput" rows="3" placeholder="Write a reply…"></textarea>'+
       '<div class="chat-reply-tools"><label class="btn btn-outline btn-sm">Attach picture, PDF, or video<input type="file" id="chatReplyFile" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/3gpp,video/webm,video/x-matroska,.mp4,.mov,.3gp,.webm,.mkv" hidden></label><span class="muted" id="chatReplyFileName"></span><button type="submit" class="btn btn-primary btn-sm">Send reply</button></div><span class="chat-upload-status" id="chatReplyUploadStatus" hidden></span><span class="chat-upload-bar" id="chatReplyUploadBar" hidden><span></span></span></form>';
   }
   const draft=captureReplyDraft();
   const passwordForm=chatInbox.passwordOpen?'<form id="chatPasswordForm" class="chat-login-form"><p>Change the inbox password. The current password is required. The new password is stored on the server.</p><label>Current password<input type="password" id="chatPasswordCurrent" autocomplete="current-password" required></label><label>New password<input type="password" id="chatPasswordNew" autocomplete="new-password" minlength="6" required></label><label>Confirm new password<input type="password" id="chatPasswordConfirm" autocomplete="new-password" minlength="6" required></label><div class="chat-reply-tools"><button type="submit" class="btn btn-primary btn-sm">Save new password</button><button type="button" class="btn btn-outline btn-sm" id="chatPasswordCancel">Cancel</button></div>'+(chatInbox.passwordError?'<p class="chat-login-error">'+esc(chatInbox.passwordError)+'</p>':'')+(chatInbox.passwordOk?'<p class="chat-password-ok">'+esc(chatInbox.passwordOk)+'</p>':'')+'</form>':'';
   root.innerHTML='<div class="chat-inbox"><div class="panel chat-inbox-list"><div class="panel-head"><h3>Conversations</h3><div class="chat-inbox-tools"><button type="button" class="btn btn-ghost btn-xs" id="chatInboxPassword">Change password</button><button type="button" class="btn btn-ghost btn-xs" id="chatInboxLogout">Sign out</button></div></div>'+(chatInbox.passwordOpen?passwordForm:list)+'</div><div class="panel chat-inbox-thread">'+thread+'</div></div>';
   restoreReplyDraft(draft);
+  if(chatInbox.sending){
+    setChatSendBusy(true,true);
+    setChatUploadProgress({staff:true},chatInbox.uploadLabel||'Sending…',chatInbox.uploadPct==null?0:chatInbox.uploadPct);
+  }
   const log=$('#chatThreadLog');if(log){log.scrollTop=log.scrollHeight;hydrateChatImages(log,chatInbox.token);hydrateChatVideos(log,chatInbox.token);retryProcessingVideos(chatInbox.token);}
 }
 function captureReplyDraft(){
@@ -5107,7 +5155,11 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#chatInboxPassword')){chatInbox.passwordOpen=true;chatInbox.passwordError='';chatInbox.passwordOk='';renderChatInbox();return;}
   if(e.target.closest('#chatPasswordCancel')){chatInbox.passwordOpen=false;chatInbox.passwordError='';chatInbox.passwordOk='';renderChatInbox();return;}
   const open=e.target.closest('[data-chat-open]');
-  if(open){loadInboxConversation(open.getAttribute('data-chat-open'));return;}
+  if(open){
+    if(chatInbox.sending){toast('Wait for the current reply to finish sending.');return;}
+    loadInboxConversation(open.getAttribute('data-chat-open'));
+    return;
+  }
   if(e.target.closest('#chatCopy')){
     const t=chatHandoffReady();
     if(!t)return;
@@ -5170,21 +5222,32 @@ document.addEventListener('submit',e=>{
     const file=fileInput&&fileInput.files&&fileInput.files[0];
     if(!text&&!file){toast('Write a reply or attach a picture, PDF, or video.');return;}
     if(chatInbox.sending){toast('Still sending the previous reply.');return;}
+    const form=e.target;
+    const conversationId=form.getAttribute('data-conversation-id')||'';
+    if(!conversationId){toast('Open a conversation before sending a reply.');return;}
     chatInbox.sending=true;
+    chatInbox.sendingId=conversationId;
     setChatSendBusy(true,true);
-    const send=file?uploadChatFile(file,{token:chatInbox.token,conversationId:chatInbox.activeId,body:text,staff:true}):chatRequest('reply',{method:'POST',token:chatInbox.token,body:{id:chatInbox.activeId,body:text}});
+    const send=file?uploadChatFile(file,{token:chatInbox.token,conversationId:conversationId,body:text,staff:true}):chatRequest('reply',{method:'POST',token:chatInbox.token,body:{id:conversationId,body:text}});
     send.then(data=>{
       if(!data||!data.delivered){toast('The reply was not delivered.');return;}
-      const input=$('#chatReplyInput');if(input)input.value='';
-      const replyFile=$('#chatReplyFile');if(replyFile)replyFile.value='';
-      const name=$('#chatReplyFileName');if(name)name.textContent='';
+      const openForm=$('#chatReplyForm');
+      if(openForm&&openForm.getAttribute('data-conversation-id')===conversationId){
+        const input=$('#chatReplyInput');if(input)input.value='';
+        const replyFile=$('#chatReplyFile');if(replyFile)replyFile.value='';
+        const name=$('#chatReplyFileName');if(name)name.textContent='';
+      }
       const pending=data.message&&data.message.attachment&&(data.message.attachment.status==='pending'||data.message.attachment.status==='processing');
       if(pending)startChatTranscode(data.message.id,chatInbox.token,true);
-      return loadInboxConversation(chatInbox.activeId);
+      return loadInboxConversation(chatInbox.activeId||conversationId);
     }).catch(err=>toast(err.message||'The reply was not delivered.')).finally(()=>{
       chatInbox.sending=false;
+      chatInbox.sendingId='';
+      chatInbox.uploadLabel='';
+      chatInbox.uploadPct=null;
       setChatSendBusy(false,true);
       setChatUploadProgress({staff:true},'',null);
+      renderChatInbox();
     });
   }
 });
