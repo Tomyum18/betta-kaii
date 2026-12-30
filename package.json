@@ -3,6 +3,10 @@
   "private": true,
   "description": "Betta Kaii Alibaba site with built-in customer chat",
   "scripts": {
-    "dev": "node scripts/dev-server.js"
+    "dev": "node scripts/dev-server.js",
+    "import-products": "node scripts/import-products.js"
+  },
+  "dependencies": {
+    "ffmpeg-static": "5.2.0"
   }
 }

@@ -12,7 +12,7 @@ GitHub Pages can publish the static pages, but it cannot run the chat API or kee
 2. The customer sends messages from the website. They are stored on the server, not only in the browser.
 3. Before the first message, the chat asks for a name and an email or WhatsApp number. The same browser keeps the same conversation.
 4. The internal dashboard has a **Chat inbox**. David signs in, sees unread conversations, the attached fish, and can reply. He can change the inbox password from that inbox.
-5. David can attach a PDF or a picture. The customer sees it in the chat.
+5. Customers and David can attach a picture, a PDF, or a video. Videos upload straight to private Supabase Storage, then the server compresses them to a web MP4. The chat shows **Processing video** until that MP4 is ready. If compression fails, the original file stays downloadable.
 6. A new customer message marks the conversation unread. The site does not send email.
 7. Customers can read only their own conversation. The inbox requires David's password.
 8. If the database or API is not configured, Email and WhatsApp stay available, and the page does not claim delivery.
@@ -37,12 +37,13 @@ Copy `.env.example` to `.env` for local development. `.env` is gitignored.
 
 ## One-time Supabase setup
 
-The project already exists. Do not create another one.
+The project already exists. Do not create another one. Chat pictures and PDFs still work after the video SQL. Chat videos are limited to about 50 MB and never pass through the Vercel function body.
 
 1. Open the Supabase SQL editor for project `lrbsplkulgjveozzsarp`.
 2. Run `supabase/schema.sql`.
 3. Run `supabase/storage.sql`. This creates the private bucket `chat-attachments` for PDFs and pictures. The bucket is not public.
 4. Run `supabase/password.sql`. This creates `chat_settings`, which stores only the inbox password hash. It does not insert a password.
+5. Run `supabase/products.sql`, then `supabase/media.sql`, then `supabase/chat-video.sql`. Those files add the product catalogue, the public product-media bucket, and chat video support. Details are in `PRODUCTS.md`.
 
 Until David changes the password, the inbox opens with `DASHBOARD_PASSWORD` if that variable is set, otherwise with the temporary password `123456`. Changing the password requires the current password. The new password is saved as a hash in Supabase, not in the browser. After that change, the old password stops working.
 
