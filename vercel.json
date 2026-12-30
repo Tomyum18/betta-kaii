@@ -14,5 +14,14 @@
         { "key": "Cache-Control", "value": "no-store" }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/chat/transcode.js": {
+      "maxDuration": 300,
+      "includeFiles": "node_modules/ffmpeg-static/**"
+    },
+    "api/chat/complete-upload.js": {
+      "maxDuration": 30
+    }
+  }
 }

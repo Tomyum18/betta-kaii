@@ -5,6 +5,7 @@ const http = require('http');
 const path = require('path');
 const { URL } = require('url');
 const chat = require('../api/_lib/chat');
+const products = require('../api/_lib/products');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -39,6 +40,7 @@ const MIME = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.pdf': 'application/pdf',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon'
 };
 
@@ -53,6 +55,10 @@ function safeFile(urlPath) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+  if (url.pathname === '/api/products' || url.pathname === '/api/products/') {
+    req.query = Object.fromEntries(url.searchParams.entries());
+    return products.handle(req, res);
+  }
   if (url.pathname.startsWith('/api/chat/')) {
     const action = url.pathname.slice('/api/chat/'.length).replace(/\/$/, '');
     req.query = Object.fromEntries(url.searchParams.entries());

@@ -1136,6 +1136,14 @@ section.block{padding:72px 0}
 .prod-media img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
 .prod:hover .prod-media img{transform:scale(1.03)}
 .prod-media .stock{position:absolute;top:12px;left:12px}
+.prod-media video.prod-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s;background:#0b1220}
+.prod-media.is-playing video.prod-video{opacity:1}
+.prod-media .play-hint{position:absolute;right:12px;bottom:12px;border:0;border-radius:999px;padding:6px 10px;background:rgba(11,18,32,.72);color:#fff;font-size:.72rem;letter-spacing:.04em}
+.chat-video{display:block;width:100%;max-width:280px;max-height:220px;margin-top:8px;border-radius:10px;background:#0b1220}
+.chat-video-status{display:block;margin-top:8px;font-size:.8rem;color:var(--slate)}
+.chat-attach{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chat-attach input{max-width:100%}
+
 .prod-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;flex:1}
 .prod-cat{font-family:var(--fm);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
 .prod-name{font-family:var(--fd);font-size:1.25rem;font-weight:500;cursor:pointer}
@@ -2841,6 +2849,10 @@ window.BETTA_KAII_CONNECT = {
     </div>
     <label class="sr" for="chatInput">Your message</label>
     <textarea id="chatInput" rows="2" placeholder="Write your message: fish, quantity, your country…"></textarea>
+    <div class="chat-attach" id="chatAttachRow" hidden>
+      <label class="btn btn-outline btn-sm">Attach picture, PDF, or video<input type="file" id="chatFile" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/3gpp,video/webm,video/x-matroska,.mp4,.mov,.3gp,.webm,.mkv" hidden></label>
+      <span class="muted" id="chatFileName"></span>
+    </div>
     <div class="chat-actions chat-live-actions" id="chatLiveActions">
       <button type="submit" class="btn btn-primary btn-sm" id="chatSend" hidden>Send message</button>
     </div>
@@ -2979,11 +2991,13 @@ function save(){
 }
 
 /* ---------- helpers ---------- */
-const fishById=id=>state.fish.find(f=>f.id===id);
-const listed=()=>state.fish.filter(f=>f.active).sort((a,b)=>(a.order||0)-(b.order||0));
+let storefrontFish=null;
+const catalogFish=()=>storefrontFish||state.fish;
+const fishById=id=>catalogFish().find(f=>f.id===id)||state.fish.find(f=>f.id===id);
+const listed=()=>catalogFish().filter(f=>f.active).sort((a,b)=>(a.order||0)-(b.order||0));
 function stockPill(f){
   if(!f.active) return '<span class="pill pill-draft">Draft</span>';
-  if(f.stock<=0) return '<span class="pill pill-out">Sold out</span>';
+  if(f.status==='Sold'||f.stock<=0) return '<span class="pill pill-out">Sold</span>';
   if(f.stock<=LOW) return '<span class="pill pill-low">Only '+f.stock+' left</span>';
   return '<span class="pill pill-in">In stock · '+f.stock+'</span>';
 }
@@ -2991,7 +3005,7 @@ function toast(msg){
   const t=document.createElement('div');t.className='toast';t.innerHTML=icon('i-check','ic ic-sm')+'<span>'+esc(msg)+'</span>';
   $('#toasts').appendChild(t);setTimeout(()=>t.remove(),2600);
 }
-function imgOf(f){return f.img||IMG.halfmoon;}
+function imgOf(f){return (f&& (f.posterUrl||f.img))||IMG.halfmoon;}
 
 /* ---------- routing ---------- */
 const PAGES=['home','about','howtobuy','transhippers','collections','dashboard','checkout','account'];
@@ -3049,10 +3063,42 @@ document.addEventListener('click',e=>{
 $('#menuBtn').addEventListener('click',()=>{const m=$('#mobileNav');const open=m.classList.toggle('open');$('#menuBtn').setAttribute('aria-expanded',open);});
 
 /* ---------- product card ---------- */
+function productMedia(f){
+  const poster=imgOf(f);
+  if(!f.videoUrl) return '<img src="'+poster+'" alt="'+esc(f.name)+'" loading="lazy">';
+  return '<img src="'+poster+'" alt="'+esc(f.name)+'" loading="lazy">'+
+    '<video class="prod-video" muted loop playsinline preload="none" poster="'+esc(poster)+'" data-src="'+esc(f.videoUrl)+'"></video>'+
+    '<button type="button" class="play-hint" data-play-card="'+esc(f.id)+'">Play video</button>';
+}
+let prodObserver=null;
+function bindProductVideos(root){
+  const scope=root||document;
+  const videos=[...scope.querySelectorAll('video.prod-video')];
+  if(!videos.length) return;
+  if(prodObserver) prodObserver.disconnect();
+  const playVideo=v=>{
+    if(!v.getAttribute('src')&&v.dataset.src){v.src=v.dataset.src;try{v.load();}catch(e){}}
+    const card=v.closest('.prod-media');
+    const start=()=>{v.play().then(()=>{if(card)card.classList.add('is-playing');}).catch(()=>{});};
+    start();
+    v.addEventListener('canplay',start,{once:true});
+  };
+  const pauseVideo=v=>{v.pause();const card=v.closest('.prod-media');if(card)card.classList.remove('is-playing');};
+  if('IntersectionObserver' in window){
+    prodObserver=new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{
+        const v=entry.target;
+        if(entry.isIntersecting&&entry.intersectionRatio>=0.45) playVideo(v);
+        else pauseVideo(v);
+      });
+    },{threshold:[0,0.45,0.75]});
+    videos.forEach(v=>prodObserver.observe(v));
+  }
+}
 function productCard(f){
   const out=f.stock<=0;
   return '<article class="prod" data-id="'+f.id+'">'+
-    '<div class="prod-media" data-detail="'+f.id+'"><img src="'+imgOf(f)+'" alt="'+esc(f.name)+'" loading="lazy"><span class="stock">'+stockPill(f)+'</span></div>'+
+    '<div class="prod-media" data-detail="'+f.id+'">'+productMedia(f)+'<span class="stock">'+stockPill(f)+'</span></div>'+
     '<div class="prod-body">'+
       '<span class="prod-cat">'+esc(f.category)+'</span>'+
       '<div class="prod-name" data-detail="'+f.id+'">'+esc(f.name)+'</div>'+specRow(f)+
@@ -3081,6 +3127,7 @@ function renderHome(){
   }).join('');
   const feat=L.filter(f=>f.featured!==false);
   $('#homeFeatured').innerHTML=(feat.length?feat:L).slice(0,6).map(productCard).join('')||'<div class="empty">No bettas are listed right now.</div>';
+  bindProductVideos($('#homeFeatured'));
   const pick=n=>{const f=state.fish.find(x=>x.sku===n);return f?imgOf(f):IMG.halfmoon;};
   // hero videos: respect reduced motion (show crisp poster frame instead)
   const rmq=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -3129,6 +3176,7 @@ function renderCollections(){
   }else{
     host.innerHTML='<div class="prod-grid">'+items.map(productCard).join('')+'</div>';
   }
+  bindProductVideos(host);
 }
 $('#catPills').addEventListener('click',e=>{const b=e.target.closest('[data-pill]');if(!b)return;go('collections',{cat:b.dataset.pill});});
 $('#colSearch').addEventListener('input',e=>{colState.q=e.target.value;renderCollections();});
@@ -3146,6 +3194,7 @@ function openDetail(id){
   renderDetail();
   requestAnimationFrame(()=>m.classList.add('show'));
   lockScroll(true);
+  bindProductVideos(m);
 }
 function renderDetail(){
   const f=fishById(detailId);if(!f){closeModal($('#detailModal'));return;}
@@ -3153,7 +3202,7 @@ function renderDetail(){
   const max=Math.max(0,f.stock-inCart);
   if(detailQty>max)detailQty=Math.max(1,max);
   $('#detailModal').innerHTML='<div class="modal-card"><button type="button" class="close" data-close-modal aria-label="Close">'+icon('i-x')+'</button>'+
-    '<div class="detail"><div class="detail-media"><img src="'+imgOf(f)+'" alt="'+esc(f.name)+'"></div>'+
+    '<div class="detail"><div class="detail-media">'+(f.videoUrl?'<video class="prod-video" muted loop playsinline preload="none" poster="'+esc(imgOf(f))+'" data-src="'+esc(f.videoUrl)+'" controls></video>':'<img src="'+imgOf(f)+'" alt="'+esc(f.name)+'">')+'</div>'+
     '<div class="detail-body"><span class="prod-cat">'+esc(f.category)+'</span><h2 id="detailTitle">'+esc(f.name)+'</h2>'+
     '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="detail-price ali-price">$2.50 – $7.00</span>'+stockPill(f)+'</div>'+'<p class="ali-moq" style="margin:-4px 0 0">Price range for all bettas. Tell us what you need in the chat and we will send you a quotation.</p>'+
     '<p class="muted">'+esc(f.description||'')+'</p>'+
@@ -3195,6 +3244,7 @@ function addToCart(id,qty){
   if(!$('#cartDrawer').hidden)renderCart();
 }
 document.addEventListener('click',e=>{
+  if(e.target.closest('[data-play-card]')||e.target.closest('video.prod-video')) return;
   const d=e.target.closest('[data-detail]');
   if(d){openDetail(d.dataset.detail);return;}
   const a=e.target.closest('[data-add]');
@@ -4469,6 +4519,8 @@ function syncChatMode(){
   const sendBtn=$('#chatSend');
   const identity=$('#chatIdentity');
   const add=$('#chatAdd');
+  const attachRow=$('#chatAttachRow');
+  if(attachRow)attachRow.hidden=!live;
   if(status){
     status.textContent=live?'Chat with Betta Kaii':'On-site chat not connected';
     status.classList.toggle('is-local',!live);
@@ -4479,7 +4531,7 @@ function syncChatMode(){
   if(identity)identity.hidden=!live||!!(chatLive.session&&chatLive.session.token);
   if(note){
     if(live){
-      note.innerHTML='Messages are sent to Betta Kaii from this page. David replies here. A PDF or picture from Betta Kaii appears in this chat.';
+      note.innerHTML='Messages are sent to Betta Kaii from this page. David replies here. A picture, PDF, or video from Betta Kaii appears in this chat.';
     }else{
       note.innerHTML='On-site chat is <b>not connected yet</b>. Email or WhatsApp opens with the full message filled in, including the attached fish name, SKU, and category. You still press Send in that app. This website does not send it. Instagram <a href="https://www.instagram.com/kaii.betta/" target="_blank" rel="noopener noreferrer">@kaii.betta</a> and Facebook open without the message filled in.';
     }
@@ -4488,7 +4540,14 @@ function syncChatMode(){
 function chatAttachmentHtml(m,token){
   if(!m.attachment)return '';
   const label=esc(m.attachment.name||'Attachment');
-  if(String(m.attachment.mime||'').indexOf('image/')===0){
+  const mime=String(m.attachment.mime||'');
+  const status=String(m.attachment.status||'ready');
+  if(mime.indexOf('video/')===0||status==='processing'||status==='failed'){
+    if(status==='processing')return '<span class="chat-video-status">Processing video</span>';
+    if(status==='failed')return '<span class="chat-video-status">The video could not be compressed. The original file is still available.</span><button type="button" class="chat-file" data-chat-file="'+esc(m.id)+'" data-chat-token="'+esc(token||'')+'">'+icon('i-download','ic ic-sm')+' '+label+'</button>';
+    return '<video class="chat-video" controls playsinline preload="metadata" data-chat-video="'+esc(m.id)+'" data-chat-token="'+esc(token||'')+'"></video>';
+  }
+  if(mime.indexOf('image/')===0){
     return '<button type="button" class="chat-file" data-chat-file="'+esc(m.id)+'" data-chat-token="'+esc(token||'')+'"><img alt="'+label+'" data-chat-img="'+esc(m.id)+'"><span>'+label+'</span></button>';
   }
   return '<button type="button" class="chat-file" data-chat-file="'+esc(m.id)+'" data-chat-token="'+esc(token||'')+'">'+icon('i-download','ic ic-sm')+' '+label+'</button>';
@@ -4505,6 +4564,8 @@ function renderChat(){
     }).join('');
     log.innerHTML=intro+(rows||'<div class="chat-msg chat-sys"><p>No messages yet. Send the first one from this page.</p></div>');
     hydrateChatImages(log,token);
+    hydrateChatVideos(log,token);
+    retryProcessingVideos(token);
   }else{
     const intro='<div class="chat-msg chat-sys"><b>Betta Kaii</b><p>On-site chat is not connected yet. Write the fish, quantity, and your country, then use Email or WhatsApp. Those open with the full message filled in, including any attached fish. You still press Send there. Every betta is shown at '+PRICE_RANGE+'.</p></div>';
     log.innerHTML=intro+chat.msgs.map(m=>'<div class="chat-msg chat-me"><p>'+esc(m.text).replace(/\n/g,'<br>')+'</p><span class="chat-meta">Draft saved in this browser · not sent from this page · '+esc(chatTime(m.at))+'</span></div>').join('');
@@ -4618,10 +4679,14 @@ async function loadCustomerChat(){
   if(!chatLive.configured||!chatLive.session||!chatLive.session.token)return;
   try{
     const data=await chatRequest('messages',{token:chatLive.session.token});
-    chatLive.messages=data.messages||[];
+    const next=data.messages||[];
+    const sig=rows=>(rows||[]).map(m=>[m.id,m.attachment&&m.attachment.status||'',m.body||''].join(':')).join('|');
+    const same=sig(chatLive.messages)===sig(next);
+    chatLive.messages=next;
     if(data.conversation&&data.conversation.fish)chatLive._fish=data.conversation.fish;
     if(data.conversation&&data.conversation.customerName&&$('#chatName')&&!$('#chatName').value)$('#chatName').value=data.conversation.customerName;
-    renderChat();
+    if(!same)renderChat();
+    else retryProcessingVideos(chatLive.session.token);
   }catch(e){
     if(e.status===401){chatLive.session=null;chatLive.messages=[];saveChatSession();renderChat();}
   }
@@ -4632,19 +4697,67 @@ function startCustomerPoll(){
   chatLive.poll=setInterval(()=>{if($('#chatPanel')&&!$('#chatPanel').hidden)loadCustomerChat();},4000);
 }
 function stopCustomerPoll(){if(chatLive.poll){clearInterval(chatLive.poll);chatLive.poll=null;}}
+const CHAT_MAX_BYTES=50*1024*1024;
+function chatApiOrigin(){return CHAT_API_BASE||'';}
+async function uploadChatFile(file,opts){
+  if(!file)return null;
+  if(file.size>CHAT_MAX_BYTES)throw new Error('Files must be 50 MB or smaller.');
+  const ticket=await chatRequest('upload-url',{method:'POST',token:opts.token,body:{name:file.name,mime:file.type,size:file.size,conversationId:opts.conversationId}});
+  const headers={'Content-Type':file.type||'application/octet-stream'};
+  let uploadUrl=ticket.uploadUrl;
+  if(ticket.local){
+    uploadUrl=chatApiOrigin()+'/api/chat/local-upload?ticket='+encodeURIComponent(ticket.ticket);
+  }
+  const put=await fetch(uploadUrl,{method:'PUT',headers,body:file});
+  if(!put.ok)throw new Error('The file could not be uploaded.');
+  const done=await chatRequest('complete-upload',{method:'POST',token:opts.token,body:{ticket:ticket.ticket,body:opts.body||'',conversationId:opts.conversationId,fish:opts.fish||null}});
+  if(done&&done.message&&done.message.attachment&&done.message.attachment.status==='processing'){
+    try{
+      const ready=await chatRequest('transcode',{method:'POST',token:opts.token,body:{id:done.message.id}});
+      if(ready&&ready.message) done.message=ready.message;
+    }catch(e){}
+  }
+  return done;
+}
+async function hydrateChatVideos(root,token){
+  const videos=root.querySelectorAll('[data-chat-video]');
+  for(const video of videos){
+    const id=video.getAttribute('data-chat-video');
+    try{
+      const data=await chatRequest('file-url',{token:token||chatInbox.token,query:{id}});
+      if(data&&data.url)video.src=data.url;
+    }catch(e){}
+  }
+}
+async function retryProcessingVideos(token){
+  const rows=(chatLive.messages||[]).concat((chatInbox.detail&&chatInbox.detail.messages)||[]);
+  const pending=rows.filter(m=>m&&m.attachment&&m.attachment.status==='processing');
+  for(const m of pending){
+    chatRequest('transcode',{method:'POST',token:token||chatInbox.token,body:{id:m.id}}).catch(()=>{});
+  }
+}
 async function sendLiveMessage(){
   if(chatLive.sending)return;
   const text=$('#chatInput').value.trim();
-  if(!text){toast('Write a message first.');return;}
+  const fileInput=$('#chatFile');
+  const file=fileInput&&fileInput.files&&fileInput.files[0];
+  if(!text&&!file){toast('Write a message or attach a picture, PDF, or video.');return;}
   chatLive.sending=true;
   try{
     const session=await ensureChatSession();
     if(!session)return;
-    const data=await chatRequest('messages',{method:'POST',token:session.token,body:{body:text,fish:chatFishPayload(chatFishObj())}});
+    let data;
+    if(file){
+      data=await uploadChatFile(file,{token:session.token,conversationId:session.conversationId,body:text,fish:chatFishPayload(chatFishObj())});
+    }else{
+      data=await chatRequest('messages',{method:'POST',token:session.token,body:{body:text,fish:chatFishPayload(chatFishObj())}});
+    }
     if(!data||!data.delivered){toast('The message was not delivered. Use Email or WhatsApp.');return;}
     $('#chatInput').value='';
+    if(fileInput)fileInput.value='';
+    const name=$('#chatFileName');if(name)name.textContent='';
     await loadCustomerChat();
-    toast('Message sent to Betta Kaii.');
+    toast(file&&String(file.type||'').indexOf('video/')===0?'Video sent. Processing video.':'Message sent to Betta Kaii.');
   }catch(e){
     toast((e&&e.message)||'The message was not delivered. Use Email or WhatsApp.');
   }finally{chatLive.sending=false;}
@@ -4720,13 +4833,13 @@ function renderChatInbox(){
     thread='<div class="chat-thread-head"><div><b>'+esc(c.customerName)+'</b><small>'+esc(c.contactKind==='email'?'Email':'WhatsApp')+' · '+esc(c.contact)+'</small></div>'+inboxFishHtml(c.fish)+'</div>'+
       '<div class="chat-thread-log" id="chatThreadLog">'+msgs+'</div>'+
       '<form id="chatReplyForm" class="chat-reply-form"><label class="sr" for="chatReplyInput">Reply</label><textarea id="chatReplyInput" rows="3" placeholder="Write a reply…"></textarea>'+
-      '<div class="chat-reply-tools"><label class="btn btn-outline btn-sm">Attach PDF or picture<input type="file" id="chatReplyFile" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" hidden></label><span class="muted" id="chatReplyFileName"></span><button type="submit" class="btn btn-primary btn-sm">Send reply</button></div></form>';
+      '<div class="chat-reply-tools"><label class="btn btn-outline btn-sm">Attach picture, PDF, or video<input type="file" id="chatReplyFile" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/3gpp,video/webm,video/x-matroska,.mp4,.mov,.3gp,.webm,.mkv" hidden></label><span class="muted" id="chatReplyFileName"></span><button type="submit" class="btn btn-primary btn-sm">Send reply</button></div></form>';
   }
   const draft=captureReplyDraft();
   const passwordForm=chatInbox.passwordOpen?'<form id="chatPasswordForm" class="chat-login-form"><p>Change the inbox password. The current password is required. The new password is stored on the server.</p><label>Current password<input type="password" id="chatPasswordCurrent" autocomplete="current-password" required></label><label>New password<input type="password" id="chatPasswordNew" autocomplete="new-password" minlength="6" required></label><label>Confirm new password<input type="password" id="chatPasswordConfirm" autocomplete="new-password" minlength="6" required></label><div class="chat-reply-tools"><button type="submit" class="btn btn-primary btn-sm">Save new password</button><button type="button" class="btn btn-outline btn-sm" id="chatPasswordCancel">Cancel</button></div>'+(chatInbox.passwordError?'<p class="chat-login-error">'+esc(chatInbox.passwordError)+'</p>':'')+(chatInbox.passwordOk?'<p class="chat-password-ok">'+esc(chatInbox.passwordOk)+'</p>':'')+'</form>':'';
   root.innerHTML='<div class="chat-inbox"><div class="panel chat-inbox-list"><div class="panel-head"><h3>Conversations</h3><div class="chat-inbox-tools"><button type="button" class="btn btn-ghost btn-xs" id="chatInboxPassword">Change password</button><button type="button" class="btn btn-ghost btn-xs" id="chatInboxLogout">Sign out</button></div></div>'+(chatInbox.passwordOpen?passwordForm:list)+'</div><div class="panel chat-inbox-thread">'+thread+'</div></div>';
   restoreReplyDraft(draft);
-  const log=$('#chatThreadLog');if(log){log.scrollTop=log.scrollHeight;hydrateChatImages(log,chatInbox.token);}
+  const log=$('#chatThreadLog');if(log){log.scrollTop=log.scrollHeight;hydrateChatImages(log,chatInbox.token);hydrateChatVideos(log,chatInbox.token);retryProcessingVideos(chatInbox.token);}
 }
 function captureReplyDraft(){
   const input=$('#chatReplyInput');
@@ -4810,8 +4923,9 @@ async function loadInboxConversation(id,quiet){
     const data=await chatRequest('conversation',{token:chatInbox.token,query:{id}});
     if(seq!==chatInbox.loadSeq)return;
     const sameOpen=quiet&&$('#chatReplyForm')&&chatInbox.detail&&chatInbox.detail.conversation&&chatInbox.detail.conversation.id===id;
-    const prevIds=sameOpen?(chatInbox.detail.messages||[]).map(m=>m.id).join(','):'';
-    const nextIds=(data.messages||[]).map(m=>m.id).join(',');
+    const msgSig=rows=>(rows||[]).map(m=>m.id+':'+(m.attachment&&m.attachment.status||'')).join(',');
+    const prevIds=sameOpen?msgSig(chatInbox.detail.messages):'';
+    const nextIds=msgSig(data.messages);
     chatInbox.detail=data;
     await chatRequest('read',{method:'POST',token:chatInbox.token,body:{id}});
     const row=(chatInbox.conversations||[]).find(c=>c.id===id);if(row)row.unread=false;
@@ -4912,9 +5026,9 @@ document.addEventListener('submit',e=>{
     const text=$('#chatReplyInput').value.trim();
     const fileInput=$('#chatReplyFile');
     const file=fileInput&&fileInput.files&&fileInput.files[0];
-    if(!text&&!file){toast('Write a reply or attach a PDF or picture.');return;}
-    const send=file?readFileAsAttachment(file):Promise.resolve(null);
-    send.then(attachment=>chatRequest('reply',{method:'POST',token:chatInbox.token,body:{id:chatInbox.activeId,body:text,attachment}})).then(data=>{
+    if(!text&&!file){toast('Write a reply or attach a picture, PDF, or video.');return;}
+    const send=file?uploadChatFile(file,{token:chatInbox.token,conversationId:chatInbox.activeId,body:text}):chatRequest('reply',{method:'POST',token:chatInbox.token,body:{id:chatInbox.activeId,body:text}});
+    send.then(data=>{
       if(!data||!data.delivered){toast('The reply was not delivered.');return;}
       const input=$('#chatReplyInput');if(input)input.value='';
       const file=$('#chatReplyFile');if(file)file.value='';
@@ -4928,7 +5042,22 @@ document.addEventListener('change',e=>{
     const name=$('#chatReplyFileName');
     if(name)name.textContent=e.target.files&&e.target.files[0]?e.target.files[0].name:'';
   }
+  if(e.target&&e.target.id==='chatFile'){
+    const name=$('#chatFileName');
+    if(name)name.textContent=e.target.files&&e.target.files[0]?e.target.files[0].name:'';
+  }
 });
+document.addEventListener('click',e=>{
+  const play=e.target.closest('[data-play-card]');
+  if(!play)return;
+  e.preventDefault();
+  e.stopPropagation();
+  const media=play.closest('.prod-media');
+  const v=media&&media.querySelector('video.prod-video');
+  if(!v)return;
+  if(!v.getAttribute('src')&&v.dataset.src)v.src=v.dataset.src;
+  v.play().then(()=>media.classList.add('is-playing')).catch(()=>{});
+},true);
 $('#chatForm').addEventListener('submit',e=>{
   e.preventDefault();
   if(chatLive.configured){sendLiveMessage();return;}
@@ -4940,12 +5069,54 @@ $('#chatInput').addEventListener('input',refreshChatHandoffLinks);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#chatPanel')&&!$('#chatPanel').hidden)closeChat();});
 renderPayPal();
 refreshChatHandoffLinks();
+async function loadRemoteProducts(){
+  try{
+    const base=CHAT_API_BASE||'';
+    const res=await fetch(base+'/api/products');
+    if(!res.ok)return;
+    const data=await res.json();
+    const rows=data&&Array.isArray(data.products)?data.products:[];
+    if(!rows.length)return;
+    const imgKey={
+      'BK-CT-001':'crowntail','BK-DE-002':'dumbo','BK-GH-003':'giant',
+      'BK-HM-004':'halfmoon','BK-PK-005':'plakat','BK-WT-006':'wild'
+    };
+    storefrontFish=rows.map((r,i)=>{
+      const key=r.imgKey||imgKey[r.code]||'';
+      return {
+        id:r.code||r.id,
+        code:r.code||r.sku,
+        name:r.name,
+        sku:r.sku||r.code,
+        category:r.category||'',
+        price:Number(r.price||0),
+        stock:r.status==='Sold'?0:Number(r.stock||0),
+        status:r.status==='Sold'?'Sold':'Live',
+        grade:r.grade||'',
+        description:r.description||'',
+        active:true,
+        featured:true,
+        order:r.sortOrder==null?i:Number(r.sortOrder),
+        sex:r.sex||'Male',
+        age:r.age==null?5:Number(r.age),
+        size:r.size||'M',
+        img:(r.posterUrl|| (key&&IMG[key]) || IMG.halfmoon),
+        posterUrl:r.posterUrl||'',
+        videoUrl:r.videoUrl||''
+      };
+    });
+    renderHome();
+    if(route.page==='collections')renderCollections();
+    if(route.page==='dashboard')renderDashboard();
+  }catch(e){}
+}
 probeChat();
 reconcileCart();
 updateCartBadge();
 renderChecklist();
 renderHome();
 applyRoute();
+loadRemoteProducts();
 })();
 </script>
 </body>

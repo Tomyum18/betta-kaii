@@ -6,12 +6,24 @@ const path = require('path');
 
 const BUCKET = 'chat-attachments';
 const MAX_FILE_BYTES = 3 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const ALLOWED_MIME = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
   'image/gif': 'gif',
   'application/pdf': 'pdf'
+};
+const VIDEO_MIME = {
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/3gpp': '3gp',
+  'video/3gpp2': '3g2',
+  'video/webm': 'webm',
+  'video/x-matroska': 'mkv',
+  'video/x-msvideo': 'avi',
+  'video/mpeg': 'mpeg',
+  'application/octet-stream': 'bin'
 };
 const DEFAULT_ORIGINS = [
   'https://tomyum18.github.io',
@@ -86,7 +98,7 @@ function applyCors(req, res) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
   }
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Chat-Token');
   res.setHeader('Access-Control-Max-Age', '86400');
 }
@@ -160,6 +172,24 @@ function signStaffToken() {
   const payload = 'staff.' + exp;
   const sig = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('hex');
   return payload + '.' + sig;
+}
+
+function signPlayToken(messageId) {
+  const exp = Date.now() + 60 * 60 * 1000;
+  const payload = 'play.' + messageId + '.' + exp;
+  const sig = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('hex');
+  return payload + '.' + sig;
+}
+
+function verifyPlayToken(token, messageId) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 4 || parts[0] !== 'play') return false;
+  if (parts[1] !== String(messageId)) return false;
+  const exp = Number(parts[2]);
+  if (!exp || exp < Date.now()) return false;
+  const payload = parts[0] + '.' + parts[1] + '.' + parts[2];
+  const expected = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('hex');
+  return timingSafeEqual(parts[3], expected);
 }
 
 function verifyStaffToken(token) {
@@ -236,10 +266,12 @@ function publicMessage(row) {
     sender: row.sender,
     body: row.body || '',
     createdAt: row.created_at,
-    attachment: row.attachment_path ? {
-      name: row.attachment_name || 'attachment',
-      mime: row.attachment_mime || 'application/octet-stream',
-      size: row.attachment_size || 0
+    attachment: row.attachment_path || row.attachment_original_path ? {
+      name: row.attachment_name || row.attachment_original_name || 'attachment',
+      mime: row.attachment_mime || row.attachment_original_mime || 'application/octet-stream',
+      size: row.attachment_size || 0,
+      status: row.attachment_status || (row.attachment_path ? 'ready' : 'processing'),
+      originalName: row.attachment_original_name || row.attachment_name || 'attachment'
     } : null
   };
 }
@@ -502,7 +534,12 @@ async function findMessage(id) {
 
 function previewOf(body, attachment) {
   if (body) return body.slice(0, 140);
-  if (attachment) return attachment.mime === 'application/pdf' ? 'PDF: ' + attachment.name : 'Picture: ' + attachment.name;
+  if (attachment) {
+    const mime = String(attachment.mime || '');
+    if (mime === 'application/pdf') return 'PDF: ' + attachment.name;
+    if (mime.indexOf('video/') === 0) return 'Video: ' + attachment.name;
+    return 'Picture: ' + attachment.name;
+  }
   return '';
 }
 
@@ -767,22 +804,34 @@ async function handle(req, res, action) {
     if (action === 'file' && req.method === 'GET') {
       const messageId = String((req.query && req.query.id) || '');
       const message = await findMessage(messageId);
-      if (!message || !message.attachment_path) return send(res, 404, { error: 'File not found.' });
-      const staffOk = verifyStaffToken(bearer(req));
+      if (!message || !(message.attachment_path || message.attachment_original_path)) return send(res, 404, { error: 'File not found.' });
+      const play = String((req.query && req.query.play) || '');
+      const playOk = play && verifyPlayToken(play, message.id);
+      const staffOk = playOk || verifyStaffToken(bearer(req));
       if (!staffOk) {
         const conversation = await requireCustomer(req);
         if (conversation.id !== message.conversation_id) {
           return send(res, 403, { error: 'You can only open files from your own chat.' });
         }
       }
-      const buf = await downloadObject(message.attachment_path);
+      const wantOriginal = String((req.query && req.query.original) || '') === '1' || message.attachment_status === 'failed' || message.attachment_status === 'processing';
+      const objectPath = wantOriginal ? (message.attachment_original_path || message.attachment_path) : (message.attachment_path || message.attachment_original_path);
+      const mime = String(wantOriginal ? (message.attachment_original_mime || message.attachment_mime) : (message.attachment_mime || ''));
+      if (!localStoreEnabled() && (mime.indexOf('video/') === 0 || Number(message.attachment_size || 0) > 4 * 1024 * 1024)) {
+        return send(res, 413, { error: 'Open this file with the signed chat link.' });
+      }
+      const buf = await downloadObject(objectPath);
       res.statusCode = 200;
-      res.setHeader('Content-Type', message.attachment_mime || 'application/octet-stream');
+      res.setHeader('Content-Type', mime || message.attachment_mime || 'application/octet-stream');
       res.setHeader('Content-Disposition', 'inline; filename="' + String(message.attachment_name || 'attachment').replace(/"/g, '') + '"');
       res.setHeader('Cache-Control', 'private, max-age=60');
       res.setHeader('Content-Length', String(buf.length));
       res.end(buf);
       return;
+    }
+
+    if (action === 'upload-url' || action === 'complete-upload' || action === 'transcode' || action === 'file-url' || action === 'local-upload') {
+      return require('./chat-uploads').handleUploadAction(req, res, action);
     }
 
     send(res, 404, { error: 'Unknown chat action.' });
@@ -805,5 +854,40 @@ module.exports = {
   handle,
   makeHandler,
   chatConfigured,
-  applyCors
+  applyCors,
+  send,
+  readBody,
+  bearer,
+  env,
+  supabaseUrl,
+  serviceKey,
+  localStoreEnabled,
+  BUCKET,
+  MAX_FILE_BYTES,
+  MAX_UPLOAD_BYTES,
+  ALLOWED_MIME,
+  VIDEO_MIME,
+  cleanText,
+  cleanMessage,
+  fishSnapshot,
+  publicConversation,
+  publicMessage,
+  requireCustomer,
+  requireStaff,
+  findConversationById,
+  findMessage,
+  insertMessage,
+  updateConversation,
+  listMessages,
+  uploadObject,
+  downloadObject,
+  filesDir,
+  previewOf,
+  sessionSecret,
+  sha256,
+  timingSafeEqual,
+  sb,
+  verifyStaffToken,
+  signPlayToken,
+  verifyPlayToken
 };
