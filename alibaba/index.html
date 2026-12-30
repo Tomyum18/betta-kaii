@@ -3071,29 +3071,45 @@ function productMedia(f){
     '<button type="button" class="play-hint" data-play-card="'+esc(f.id)+'">Play video</button>';
 }
 let prodObserver=null;
+const observedProductVideos=new Set();
+function pauseProductVideo(v){
+  if(!v)return;
+  v.pause();
+  const card=v.closest('.prod-media,.detail-media');
+  if(card)card.classList.remove('is-playing');
+}
+function ensureProductObserver(){
+  if(prodObserver||!('IntersectionObserver' in window))return prodObserver;
+  prodObserver=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      const v=entry.target;
+      if(!v.isConnected){prodObserver.unobserve(v);observedProductVideos.delete(v);return;}
+      if(entry.isIntersecting&&entry.intersectionRatio>=0.45){
+        if(!v.getAttribute('src')&&v.dataset.src){v.src=v.dataset.src;try{v.load();}catch(e){}}
+        const card=v.closest('.prod-media,.detail-media');
+        const start=()=>{v.play().then(()=>{if(card)card.classList.add('is-playing');}).catch(()=>{});};
+        start();
+        v.addEventListener('canplay',start,{once:true});
+      }else pauseProductVideo(v);
+    });
+  },{threshold:[0,0.45,0.75]});
+  return prodObserver;
+}
 function bindProductVideos(root){
+  const observer=ensureProductObserver();
+  [...observedProductVideos].forEach(v=>{
+    if(!v.isConnected){
+      if(observer)observer.unobserve(v);
+      observedProductVideos.delete(v);
+    }
+  });
   const scope=root||document;
-  const videos=[...scope.querySelectorAll('video.prod-video')];
-  if(!videos.length) return;
-  if(prodObserver) prodObserver.disconnect();
-  const playVideo=v=>{
-    if(!v.getAttribute('src')&&v.dataset.src){v.src=v.dataset.src;try{v.load();}catch(e){}}
-    const card=v.closest('.prod-media');
-    const start=()=>{v.play().then(()=>{if(card)card.classList.add('is-playing');}).catch(()=>{});};
-    start();
-    v.addEventListener('canplay',start,{once:true});
-  };
-  const pauseVideo=v=>{v.pause();const card=v.closest('.prod-media');if(card)card.classList.remove('is-playing');};
-  if('IntersectionObserver' in window){
-    prodObserver=new IntersectionObserver(entries=>{
-      entries.forEach(entry=>{
-        const v=entry.target;
-        if(entry.isIntersecting&&entry.intersectionRatio>=0.45) playVideo(v);
-        else pauseVideo(v);
-      });
-    },{threshold:[0,0.45,0.75]});
-    videos.forEach(v=>prodObserver.observe(v));
-  }
+  [...scope.querySelectorAll('video.prod-video')].forEach(v=>{
+    if(observer&&!observedProductVideos.has(v)){
+      observer.observe(v);
+      observedProductVideos.add(v);
+    }
+  });
 }
 function productCard(f){
   const out=f.stock<=0;
@@ -3212,7 +3228,7 @@ function renderDetail(){
       '<button type="button" class="btn btn-primary ali-chat-btn" data-chat="'+f.id+'">'+icon('i-chat','ic ic-sm')+'Chat with Betta Kaii</button>'+
     '</div></div></div></div>';
 }
-function closeModal(m){m.classList.remove('show');setTimeout(()=>{m.hidden=true;},200);if(!anyLayerOpen(m))lockScroll(false);}
+function closeModal(m){if(m)m.querySelectorAll('video').forEach(pauseProductVideo);m.classList.remove('show');setTimeout(()=>{m.hidden=true;bindProductVideos(document);},200);if(!anyLayerOpen(m))lockScroll(false);}
 function anyLayerOpen(except){return [$('#detailModal'),$('#fishModal'),$('#tsModal'),$('#confirmModal')].some(m=>m!==except&&!m.hidden)||[$('#cartDrawer'),$('#orderDrawer')].some(d=>d!==except&&!d.hidden);}
 function lockScroll(on){document.body.style.overflow=on?'hidden':'';}
 $('#detailModal').addEventListener('click',e=>{
@@ -4542,9 +4558,9 @@ function chatAttachmentHtml(m,token){
   const label=esc(m.attachment.name||'Attachment');
   const mime=String(m.attachment.mime||'');
   const status=String(m.attachment.status||'ready');
-  if(mime.indexOf('video/')===0||status==='processing'||status==='failed'){
-    if(status==='processing')return '<span class="chat-video-status">Processing video</span>';
-    if(status==='failed')return '<span class="chat-video-status">The video could not be compressed. The original file is still available.</span><button type="button" class="chat-file" data-chat-file="'+esc(m.id)+'" data-chat-token="'+esc(token||'')+'">'+icon('i-download','ic ic-sm')+' '+label+'</button>';
+  if(mime.indexOf('video/')===0||status==='processing'||status==='pending'||status==='failed'){
+    if(status==='processing'||status==='pending')return '<span class="chat-video-status">Processing video</span>';
+    if(status==='failed')return '<span class="chat-video-status">The video could not be compressed. The original file is still available.</span><button type="button" class="chat-file" data-chat-file="'+esc(m.id)+'" data-chat-original="1" data-chat-token="'+esc(token||'')+'">'+icon('i-download','ic ic-sm')+' '+label+'</button>';
     return '<video class="chat-video" controls playsinline preload="metadata" data-chat-video="'+esc(m.id)+'" data-chat-token="'+esc(token||'')+'"></video>';
   }
   if(mime.indexOf('image/')===0){
@@ -4579,25 +4595,43 @@ function renderChat(){
   }else{box.hidden=true;box.innerHTML='';}
   syncChatMode();
 }
+async function chatFileUrl(id,token,original){
+  const query={id};
+  if(original)query.original='1';
+  return chatRequest('file-url',{token:token||chatInbox.token,query});
+}
 async function hydrateChatImages(root,token){
   const imgs=root.querySelectorAll('[data-chat-img]');
   for(const img of imgs){
     const id=img.getAttribute('data-chat-img');
     try{
-      const res=await fetch(chatApiUrl('file',{id}),{headers:token?{Authorization:'Bearer '+token}:{Authorization:'Bearer '+(chatInbox.token||'')}});
-      if(!res.ok)continue;
-      const blob=await res.blob();
-      img.src=URL.createObjectURL(blob);
-    }catch(e){}
+      const data=await chatFileUrl(id,token,false);
+      if(data&&data.url){
+        if(data.local){
+          const res=await fetch(data.url);
+          if(!res.ok)continue;
+          img.src=URL.createObjectURL(await res.blob());
+        }else img.src=data.url;
+      }
+    }catch(e){
+      try{
+        const res=await fetch(chatApiUrl('file',{id}),{headers:token?{Authorization:'Bearer '+token}:{Authorization:'Bearer '+(chatInbox.token||'')}});
+        if(!res.ok)continue;
+        img.src=URL.createObjectURL(await res.blob());
+      }catch(err){}
+    }
   }
 }
-async function openChatFile(id,token){
+async function openChatFile(id,token,original){
+  try{
+    const data=await chatFileUrl(id,token,original);
+    if(data&&data.url){window.open(data.url,'_blank','noopener');return;}
+  }catch(e){}
   try{
     const res=await fetch(chatApiUrl('file',{id}),{headers:{Authorization:'Bearer '+(token||chatInbox.token||'')}});
     if(!res.ok){toast('That file could not be opened.');return;}
     const blob=await res.blob();
-    const url=URL.createObjectURL(blob);
-    window.open(url,'_blank','noopener');
+    window.open(URL.createObjectURL(blob),'_blank','noopener');
   }catch(e){toast('That file could not be opened.');}
 }
 function chatDraftFor(f){return f?'Hi Betta Kaii, I am interested in '+f.name+' ('+f.sku+', '+f.category+'). Quantity: \nMy country: \n':'Hi Betta Kaii, I would like a quotation. Fish I am interested in: \nQuantity: \nMy country: \n';}
@@ -4699,11 +4733,26 @@ function startCustomerPoll(){
 function stopCustomerPoll(){if(chatLive.poll){clearInterval(chatLive.poll);chatLive.poll=null;}}
 const CHAT_MAX_BYTES=50*1024*1024;
 function chatApiOrigin(){return CHAT_API_BASE||'';}
+const LEGACY_CHAT_BYTES=3*1024*1024;
+function isLegacyChatFile(file){
+  if(!file||file.size>LEGACY_CHAT_BYTES)return false;
+  const name=String(file.name||'').toLowerCase();
+  const mime=String(file.type||'').toLowerCase();
+  return mime.indexOf('image/')===0||mime==='application/pdf'||/\.(jpe?g|png|webp|gif|pdf)$/.test(name);
+}
+async function sendLegacyChatFile(file,opts){
+  const attachment=await readFileAsAttachment(file);
+  if(opts.staff){
+    return chatRequest('reply',{method:'POST',token:opts.token,body:{id:opts.conversationId,body:opts.body||'',attachment}});
+  }
+  return chatRequest('messages',{method:'POST',token:opts.token,body:{body:opts.body||'',attachment,fish:opts.fish||null}});
+}
 async function uploadChatFile(file,opts){
   if(!file)return null;
   if(file.size>CHAT_MAX_BYTES)throw new Error('Files must be 50 MB or smaller.');
+  if(isLegacyChatFile(file))return sendLegacyChatFile(file,opts);
   const ticket=await chatRequest('upload-url',{method:'POST',token:opts.token,body:{name:file.name,mime:file.type,size:file.size,conversationId:opts.conversationId}});
-  const headers={'Content-Type':file.type||'application/octet-stream'};
+  const headers={'Content-Type':ticket.mime||'application/octet-stream'};
   let uploadUrl=ticket.uploadUrl;
   if(ticket.local){
     uploadUrl=chatApiOrigin()+'/api/chat/local-upload?ticket='+encodeURIComponent(ticket.ticket);
@@ -4711,7 +4760,7 @@ async function uploadChatFile(file,opts){
   const put=await fetch(uploadUrl,{method:'PUT',headers,body:file});
   if(!put.ok)throw new Error('The file could not be uploaded.');
   const done=await chatRequest('complete-upload',{method:'POST',token:opts.token,body:{ticket:ticket.ticket,body:opts.body||'',conversationId:opts.conversationId,fish:opts.fish||null}});
-  if(done&&done.message&&done.message.attachment&&done.message.attachment.status==='processing'){
+  if(done&&done.message&&done.message.attachment&&(done.message.attachment.status==='pending'||done.message.attachment.status==='processing')){
     try{
       const ready=await chatRequest('transcode',{method:'POST',token:opts.token,body:{id:done.message.id}});
       if(ready&&ready.message) done.message=ready.message;
@@ -4729,11 +4778,14 @@ async function hydrateChatVideos(root,token){
     }catch(e){}
   }
 }
+const transcodeInFlight=new Set();
 async function retryProcessingVideos(token){
   const rows=(chatLive.messages||[]).concat((chatInbox.detail&&chatInbox.detail.messages)||[]);
-  const pending=rows.filter(m=>m&&m.attachment&&m.attachment.status==='processing');
+  const pending=rows.filter(m=>m&&m.attachment&&(m.attachment.status==='pending'||m.attachment.status==='processing')&&String(m.attachment.mime||'').indexOf('video/')===0);
   for(const m of pending){
-    chatRequest('transcode',{method:'POST',token:token||chatInbox.token,body:{id:m.id}}).catch(()=>{});
+    if(transcodeInFlight.has(m.id))continue;
+    transcodeInFlight.add(m.id);
+    chatRequest('transcode',{method:'POST',token:token||chatInbox.token,body:{id:m.id}}).catch(()=>{}).finally(()=>transcodeInFlight.delete(m.id));
   }
 }
 async function sendLiveMessage(){
@@ -4960,7 +5012,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#chatClose')){closeChat();return;}
   if(e.target.closest('#chatFishClear')){chat.fishId=null;saveChat();renderChat();refreshChatHandoffLinks();return;}
   const fileBtn=e.target.closest('[data-chat-file]');
-  if(fileBtn){openChatFile(fileBtn.getAttribute('data-chat-file'),fileBtn.getAttribute('data-chat-token'));return;}
+  if(fileBtn){openChatFile(fileBtn.getAttribute('data-chat-file'),fileBtn.getAttribute('data-chat-token'),fileBtn.getAttribute('data-chat-original')==='1');return;}
   if(e.target.closest('#chatInboxLogout')){chatInbox.token='';chatInbox.detail=null;chatInbox.activeId='';chatInbox.passwordOpen=false;chatInbox.passwordError='';chatInbox.passwordOk='';saveStaffToken();renderChatInbox();return;}
   if(e.target.closest('#chatInboxPassword')){chatInbox.passwordOpen=true;chatInbox.passwordError='';chatInbox.passwordOk='';renderChatInbox();return;}
   if(e.target.closest('#chatPasswordCancel')){chatInbox.passwordOpen=false;chatInbox.passwordError='';chatInbox.passwordOk='';renderChatInbox();return;}
@@ -5027,7 +5079,7 @@ document.addEventListener('submit',e=>{
     const fileInput=$('#chatReplyFile');
     const file=fileInput&&fileInput.files&&fileInput.files[0];
     if(!text&&!file){toast('Write a reply or attach a picture, PDF, or video.');return;}
-    const send=file?uploadChatFile(file,{token:chatInbox.token,conversationId:chatInbox.activeId,body:text}):chatRequest('reply',{method:'POST',token:chatInbox.token,body:{id:chatInbox.activeId,body:text}});
+    const send=file?uploadChatFile(file,{token:chatInbox.token,conversationId:chatInbox.activeId,body:text,staff:true}):chatRequest('reply',{method:'POST',token:chatInbox.token,body:{id:chatInbox.activeId,body:text}});
     send.then(data=>{
       if(!data||!data.delivered){toast('The reply was not delivered.');return;}
       const input=$('#chatReplyInput');if(input)input.value='';

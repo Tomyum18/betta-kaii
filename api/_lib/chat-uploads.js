@@ -6,53 +6,56 @@ const path = require('path');
 const chat = require('./chat');
 const media = require('./media');
 
-const TICKET_TTL_MS = 2 * 60 * 60 * 1000;
+const TICKET_TTL_MS = 15 * 60 * 1000;
 const SIGNED_READ_SECONDS = 60 * 60;
+const TRANSCODE_LOCK_MS = 10 * 60 * 1000;
+
+const EXT_MIME = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  pdf: 'application/pdf',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  qt: 'video/quicktime',
+  '3gp': 'video/3gpp',
+  '3gpp': 'video/3gpp',
+  '3g2': 'video/3gpp2',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska'
+};
 
 function httpError(message, status) {
   return Object.assign(new Error(message), { status: status || 400 });
 }
 
-function extFromName(name, mime) {
-  const fromMime = chat.ALLOWED_MIME[mime] || chat.VIDEO_MIME[mime];
-  if (fromMime && fromMime !== 'bin') return fromMime;
+function fileExt(name) {
   const match = String(name || '').toLowerCase().match(/\.([a-z0-9]{2,5})$/);
-  return match ? match[1] : (fromMime || 'bin');
+  return match ? match[1] : '';
 }
 
 function normalizeMime(mime, name) {
+  const ext = fileExt(name);
+  if (EXT_MIME[ext]) return EXT_MIME[ext];
   const value = String(mime || '').toLowerCase().trim();
   if (chat.ALLOWED_MIME[value] || chat.VIDEO_MIME[value]) return value;
-  const ext = extFromName(name, value);
-  const byExt = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    pdf: 'application/pdf',
-    mp4: 'video/mp4',
-    m4v: 'video/mp4',
-    mov: 'video/quicktime',
-    qt: 'video/quicktime',
-    '3gp': 'video/3gpp',
-    '3gpp': 'video/3gpp',
-    '3g2': 'video/3gpp2',
-    webm: 'video/webm',
-    mkv: 'video/x-matroska'
-  };
-  return byExt[ext] || value || 'application/octet-stream';
+  return '';
 }
 
 function isVideoMime(mime, name) {
   const value = normalizeMime(mime, name);
-  if (value.indexOf('video/') === 0) return true;
-  return /\.(mp4|m4v|mov|qt|3gp|3gpp|3g2|webm|mkv|avi|mpeg|mpg)$/i.test(String(name || ''));
+  return value.indexOf('video/') === 0;
 }
 
 function isAllowedUpload(mime, name) {
-  const value = normalizeMime(mime, name);
-  return !!(chat.ALLOWED_MIME[value] || chat.VIDEO_MIME[value] || isVideoMime(value, name));
+  const ext = fileExt(name);
+  if (!EXT_MIME[ext]) return false;
+  const declared = String(mime || '').toLowerCase().trim();
+  if (!declared || declared === 'application/octet-stream') return true;
+  return declared === EXT_MIME[ext];
 }
 
 function signTicket(payload) {
@@ -81,6 +84,23 @@ function safeObjectPath(conversationId, filename) {
   return id + '/' + name;
 }
 
+function missingColumnError(err) {
+  const text = JSON.stringify((err && (err.detail || err.message)) || '');
+  return /attachment_status|attachment_original_|attachment_locked_at|chat_upload_tickets|schema cache|PGRST204|42703/i.test(text);
+}
+
+async function videoSchemaReady() {
+  if (chat.env('CHAT_PRE_MIGRATION') === '1') return false;
+  if (chat.localStoreEnabled()) return true;
+  try {
+    await chat.sbSelect('chat_messages', 'select=attachment_status,attachment_locked_at&limit=1');
+    return true;
+  } catch (err) {
+    if (missingColumnError(err)) return false;
+    throw err;
+  }
+}
+
 async function resolveActor(req, body) {
   const staff = chat.verifyStaffToken(chat.bearer(req));
   if (staff) {
@@ -94,26 +114,19 @@ async function resolveActor(req, body) {
 
 async function createSignedUpload(objectPath) {
   if (chat.localStoreEnabled()) {
-    return {
-      uploadUrl: '/api/chat/local-upload',
-      token: '',
-      method: 'PUT'
-    };
+    return { uploadUrl: '/api/chat/local-upload', token: '', method: 'PUT' };
   }
   const res = await fetch(chat.supabaseUrl() + '/storage/v1/object/upload/sign/' + chat.BUCKET + '/' + objectPath, {
     method: 'POST',
     headers: {
       apikey: chat.serviceKey(),
       Authorization: 'Bearer ' + chat.serviceKey(),
-      'Content-Type': 'application/json',
-      'x-upsert': 'true'
+      'Content-Type': 'application/json'
     },
     body: JSON.stringify({})
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw httpError('The upload link could not be created.', 502);
-  }
+  if (!res.ok) throw httpError('The upload link could not be created.', 502);
   const signedPath = data.url || data.signedUrl || data.signedURL || '';
   const token = data.token || '';
   const uploadUrl = signedPath
@@ -123,9 +136,7 @@ async function createSignedUpload(objectPath) {
 }
 
 async function createSignedRead(objectPath) {
-  if (chat.localStoreEnabled()) {
-    return '';
-  }
+  if (chat.localStoreEnabled()) return '';
   const res = await fetch(chat.supabaseUrl() + '/storage/v1/object/sign/' + chat.BUCKET + '/' + objectPath, {
     method: 'POST',
     headers: {
@@ -142,32 +153,142 @@ async function createSignedRead(objectPath) {
   return signed.indexOf('http') === 0 ? signed : chat.supabaseUrl() + '/storage/v1' + (signed.startsWith('/') ? signed : '/' + signed);
 }
 
-async function objectExists(objectPath) {
+async function readObjectHead(objectPath, length) {
   if (chat.localStoreEnabled()) {
-    return fs.existsSync(path.join(chat.filesDir(), objectPath));
+    const dest = path.join(chat.filesDir(), objectPath);
+    if (!fs.existsSync(dest)) return null;
+    const fd = fs.openSync(dest, 'r');
+    const buf = Buffer.alloc(length);
+    const read = fs.readSync(fd, buf, 0, length, 0);
+    fs.closeSync(fd);
+    return { buf: buf.slice(0, read), size: fs.statSync(dest).size };
   }
   const res = await fetch(chat.supabaseUrl() + '/storage/v1/object/' + chat.BUCKET + '/' + objectPath, {
-    method: 'HEAD',
     headers: {
       apikey: chat.serviceKey(),
-      Authorization: 'Bearer ' + chat.serviceKey()
+      Authorization: 'Bearer ' + chat.serviceKey(),
+      Range: 'bytes=0-' + (length - 1)
     }
   });
-  if (res.ok) {
-    return {
-      size: Number(res.headers.get('content-length') || 0),
-      mime: res.headers.get('content-type') || ''
-    };
+  if (!res.ok && res.status !== 206) return null;
+  const buf = Buffer.from(await res.arrayBuffer());
+  const size = Number(res.headers.get('content-range') && String(res.headers.get('content-range')).split('/')[1]) || Number(res.headers.get('content-length') || buf.length);
+  return { buf, size };
+}
+
+async function deleteObject(objectPath) {
+  if (chat.localStoreEnabled()) {
+    const dest = path.join(chat.filesDir(), objectPath);
+    try { fs.unlinkSync(dest); } catch (e) {}
+    return;
   }
-  const get = await fetch(chat.supabaseUrl() + '/storage/v1/object/' + chat.BUCKET + '/' + objectPath, {
+  await fetch(chat.supabaseUrl() + '/storage/v1/object/' + chat.BUCKET + '/' + objectPath, {
+    method: 'DELETE',
     headers: {
       apikey: chat.serviceKey(),
       Authorization: 'Bearer ' + chat.serviceKey()
     }
   });
-  if (!get.ok) return null;
-  const buf = Buffer.from(await get.arrayBuffer());
-  return { size: buf.length, mime: get.headers.get('content-type') || '' };
+}
+
+function magicMatches(mime, buf) {
+  if (!buf || !buf.length) return false;
+  if (mime === 'image/jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (mime === 'image/png') return buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mime === 'image/gif') return buf.slice(0, 6).toString('ascii') === 'GIF87a' || buf.slice(0, 6).toString('ascii') === 'GIF89a';
+  if (mime === 'image/webp') return buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP';
+  if (mime === 'application/pdf') return buf.slice(0, 4).toString('ascii') === '%PDF';
+  if (mime === 'video/webm' || mime === 'video/x-matroska') return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+  if (mime.indexOf('video/') === 0) return buf.length >= 8 && buf.slice(4, 8).toString('ascii') === 'ftyp';
+  return false;
+}
+
+async function findMessageByPath(objectPath) {
+  if (!objectPath) return null;
+  if (chat.localStoreEnabled()) {
+    const store = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.data', 'chat-store.json'), 'utf8'));
+    return (store.messages || []).find((m) => m.attachment_path === objectPath || m.attachment_original_path === objectPath) || null;
+  }
+  const byPath = await chat.sbSelect('chat_messages', 'attachment_path=eq.' + encodeURIComponent(objectPath) + '&select=*');
+  if (byPath && byPath[0]) return byPath[0];
+  try {
+    const byOriginal = await chat.sbSelect('chat_messages', 'attachment_original_path=eq.' + encodeURIComponent(objectPath) + '&select=*');
+    return byOriginal && byOriginal[0] ? byOriginal[0] : null;
+  } catch (err) {
+    if (missingColumnError(err)) return null;
+    throw err;
+  }
+}
+
+function localTicketPath() {
+  return path.join(process.cwd(), '.data', 'chat-tickets.json');
+}
+
+function loadLocalTickets() {
+  try { return JSON.parse(fs.readFileSync(localTicketPath(), 'utf8')); }
+  catch (e) { return {}; }
+}
+
+function saveLocalTickets(tickets) {
+  fs.mkdirSync(path.dirname(localTicketPath()), { recursive: true });
+  fs.writeFileSync(localTicketPath(), JSON.stringify(tickets, null, 2));
+}
+
+async function rememberTicket(ticket) {
+  if (chat.localStoreEnabled()) {
+    const tickets = loadLocalTickets();
+    tickets[ticket.jti] = { conversationId: ticket.conversationId, path: ticket.path, expiresAt: ticket.exp, messageId: null };
+    saveLocalTickets(tickets);
+    return;
+  }
+  try {
+    await chat.sb('/rest/v1/chat_upload_tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        jti: ticket.jti,
+        conversation_id: ticket.conversationId,
+        object_path: ticket.path,
+        expires_at: new Date(ticket.exp).toISOString()
+      })
+    });
+  } catch (err) {
+    if (!missingColumnError(err)) throw err;
+  }
+}
+
+async function readStoredTicket(jti) {
+  if (!jti) return null;
+  if (chat.localStoreEnabled()) return loadLocalTickets()[jti] || null;
+  try {
+    const rows = await chat.sbSelect('chat_upload_tickets', 'jti=eq.' + encodeURIComponent(jti) + '&select=*');
+    return rows && rows[0] ? rows[0] : null;
+  } catch (err) {
+    if (missingColumnError(err)) return null;
+    throw err;
+  }
+}
+
+async function markTicketUsed(jti, messageId) {
+  if (!jti) return;
+  if (chat.localStoreEnabled()) {
+    const tickets = loadLocalTickets();
+    if (tickets[jti]) {
+      tickets[jti].messageId = messageId;
+      tickets[jti].usedAt = new Date().toISOString();
+      saveLocalTickets(tickets);
+    }
+    return;
+  }
+  try {
+    await chat.sb('/rest/v1/chat_upload_tickets?jti=eq.' + encodeURIComponent(jti), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ message_id: messageId, used_at: new Date().toISOString() })
+    });
+  } catch (err) {
+    if (!missingColumnError(err)) throw err;
+  }
 }
 
 async function patchMessage(id, patch) {
@@ -182,13 +303,40 @@ async function patchMessage(id, patch) {
   }
   const data = await chat.sb('/rest/v1/chat_messages?id=eq.' + encodeURIComponent(id), {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Prefer: 'return=representation'
-    },
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
     body: JSON.stringify(patch)
   });
   return Array.isArray(data) ? data[0] : data;
+}
+
+async function claimTranscode(message) {
+  const now = Date.now();
+  const lockedAt = message.attachment_locked_at ? Date.parse(message.attachment_locked_at) : 0;
+  const stale = message.attachment_status === 'processing' && (!lockedAt || now - lockedAt > TRANSCODE_LOCK_MS);
+  if (message.attachment_status !== 'pending' && !stale) return null;
+  const stamp = new Date(now).toISOString();
+  if (chat.localStoreEnabled()) {
+    const storePath = path.join(process.cwd(), '.data', 'chat-store.json');
+    const store = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+    const row = (store.messages || []).find((m) => m.id === message.id);
+    if (!row) return null;
+    const rowLocked = row.attachment_locked_at ? Date.parse(row.attachment_locked_at) : 0;
+    const rowStale = row.attachment_status === 'processing' && (!rowLocked || now - rowLocked > TRANSCODE_LOCK_MS);
+    if (row.attachment_status !== 'pending' && !rowStale) return null;
+    row.attachment_status = 'processing';
+    row.attachment_locked_at = stamp;
+    fs.writeFileSync(storePath, JSON.stringify(store, null, 2));
+    return row;
+  }
+  const filter = stale
+    ? 'id=eq.' + encodeURIComponent(message.id) + '&attachment_status=eq.processing'
+    : 'id=eq.' + encodeURIComponent(message.id) + '&attachment_status=eq.pending';
+  const data = await chat.sb('/rest/v1/chat_messages?' + filter, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ attachment_status: 'processing', attachment_locked_at: stamp })
+  });
+  return Array.isArray(data) && data[0] ? data[0] : null;
 }
 
 function readRawBody(req, limit) {
@@ -216,16 +364,24 @@ async function handleUploadUrl(req, res) {
   const name = chat.cleanText(body.name, 120) || 'attachment';
   const mime = normalizeMime(body.mime, name);
   const size = Number(body.size || 0);
-  if (!isAllowedUpload(mime, name)) {
+  if (!isAllowedUpload(body.mime, name) || !mime) {
     return chat.send(res, 400, { error: 'Send a picture, PDF, or video. Videos can be MP4, MOV, 3GP, WebM, or MKV.' });
   }
   if (!size || size < 1) return chat.send(res, 400, { error: 'The file is empty.' });
-  if (size > chat.MAX_UPLOAD_BYTES) return chat.send(res, 400, { error: 'Files must be 50 MB or smaller.' });
   const video = isVideoMime(mime, name);
-  const ext = extFromName(name, mime);
+  const schemaReady = await videoSchemaReady();
+  if (video && !schemaReady) {
+    return chat.send(res, 503, { error: 'Video chat needs supabase/chat-video.sql before a video can be sent.' });
+  }
+  const maxBytes = schemaReady ? chat.MAX_UPLOAD_BYTES : chat.MAX_FILE_BYTES;
+  if (size > maxBytes) {
+    return chat.send(res, 400, { error: schemaReady ? 'Files must be 50 MB or smaller.' : 'Files must be 3 MB or smaller until chat video setup is finished.' });
+  }
+  const ext = fileExt(name);
   const filename = crypto.randomUUID() + (video ? '.orig.' : '.') + ext;
   const objectPath = safeObjectPath(actor.conversation.id, filename);
-  const ticket = signTicket({
+  const ticketPayload = {
+    jti: crypto.randomUUID(),
     conversationId: actor.conversation.id,
     path: objectPath,
     mime,
@@ -234,7 +390,9 @@ async function handleUploadUrl(req, res) {
     role: actor.role,
     video,
     exp: Date.now() + TICKET_TTL_MS
-  });
+  };
+  await rememberTicket(ticketPayload);
+  const ticket = signTicket(ticketPayload);
   const signed = await createSignedUpload(objectPath);
   return chat.send(res, 200, {
     path: objectPath,
@@ -252,13 +410,47 @@ async function handleLocalUpload(req, res) {
   if (!chat.localStoreEnabled()) return chat.send(res, 404, { error: 'Unknown chat action.' });
   if (req.method !== 'PUT' && req.method !== 'POST') return chat.send(res, 405, { error: 'Method not allowed' });
   const ticket = readTicket(String((req.query && req.query.ticket) || chat.bearer(req) || ''));
+  const storedTicket = await readStoredTicket(ticket.jti);
+  if (storedTicket && (storedTicket.messageId || storedTicket.message_id || storedTicket.usedAt || storedTicket.used_at)) {
+    return chat.send(res, 409, { error: 'That upload link has already been used.' });
+  }
+  const dest = path.join(chat.filesDir(), ticket.path);
+  if (fs.existsSync(dest)) return chat.send(res, 409, { error: 'That upload link has already been used.' });
   const buf = await readRawBody(req, chat.MAX_UPLOAD_BYTES);
   if (!buf.length) return chat.send(res, 400, { error: 'The file is empty.' });
   if (buf.length > chat.MAX_UPLOAD_BYTES) return chat.send(res, 400, { error: 'Files must be 50 MB or smaller.' });
-  const dest = path.join(chat.filesDir(), ticket.path);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, buf);
   return chat.send(res, 200, { stored: true, size: buf.length });
+}
+
+async function insertAttachmentMessage(actor, ticket, storedSize, text, schemaReady) {
+  const video = !!ticket.video;
+  const row = {
+    conversation_id: actor.conversation.id,
+    sender: actor.role === 'staff' ? 'staff' : 'customer',
+    body: text || null,
+    attachment_path: ticket.path,
+    attachment_name: ticket.name,
+    attachment_mime: ticket.mime,
+    attachment_size: storedSize || ticket.size
+  };
+  if (schemaReady) {
+    row.attachment_status = video ? 'pending' : 'ready';
+    row.attachment_original_path = video ? ticket.path : null;
+    row.attachment_original_mime = ticket.mime;
+    row.attachment_original_name = ticket.name;
+  }
+  try {
+    return await chat.insertMessage(row);
+  } catch (err) {
+    if (!missingColumnError(err) || video) throw err;
+    delete row.attachment_status;
+    delete row.attachment_original_path;
+    delete row.attachment_original_mime;
+    delete row.attachment_original_name;
+    return chat.insertMessage(row);
+  }
 }
 
 async function handleCompleteUpload(req, res) {
@@ -275,26 +467,42 @@ async function handleCompleteUpload(req, res) {
   if (ticket.path.indexOf(actor.conversation.id + '/') !== 0) {
     return chat.send(res, 403, { error: 'That upload path is not allowed.' });
   }
-  const stored = await objectExists(ticket.path);
-  if (!stored) return chat.send(res, 400, { error: 'The file did not finish uploading.' });
-  if (stored.size && stored.size > chat.MAX_UPLOAD_BYTES) {
+  const existing = await findMessageByPath(ticket.path);
+  if (existing) {
+    return chat.send(res, 200, {
+      delivered: true,
+      message: chat.publicMessage(existing),
+      conversation: chat.publicConversation(actor.conversation)
+    });
+  }
+  const storedTicket = await readStoredTicket(ticket.jti);
+  if (storedTicket && (storedTicket.message_id || storedTicket.messageId)) {
+    const prior = await chat.findMessage(storedTicket.message_id || storedTicket.messageId);
+    if (prior) {
+      return chat.send(res, 200, {
+        delivered: true,
+        message: chat.publicMessage(prior),
+        conversation: chat.publicConversation(actor.conversation)
+      });
+    }
+  }
+  const head = await readObjectHead(ticket.path, 64);
+  if (!head) return chat.send(res, 400, { error: 'The file did not finish uploading.' });
+  if (head.size && head.size > chat.MAX_UPLOAD_BYTES) {
+    await deleteObject(ticket.path);
     return chat.send(res, 400, { error: 'Files must be 50 MB or smaller.' });
   }
+  if (!magicMatches(ticket.mime, head.buf)) {
+    await deleteObject(ticket.path);
+    return chat.send(res, 400, { error: 'That file does not match its picture, PDF, or video type.' });
+  }
+  const schemaReady = await videoSchemaReady();
+  if (ticket.video && !schemaReady) {
+    return chat.send(res, 503, { error: 'Video chat needs supabase/chat-video.sql before a video can be sent.' });
+  }
   const text = chat.cleanMessage(body.body);
-  const video = !!ticket.video;
-  const message = await chat.insertMessage({
-    conversation_id: actor.conversation.id,
-    sender: actor.role === 'staff' ? 'staff' : 'customer',
-    body: text || null,
-    attachment_path: ticket.path,
-    attachment_name: ticket.name,
-    attachment_mime: video ? 'video/mp4' : ticket.mime,
-    attachment_size: stored.size || ticket.size,
-    attachment_status: video ? 'processing' : 'ready',
-    attachment_original_path: video ? ticket.path : null,
-    attachment_original_mime: ticket.mime,
-    attachment_original_name: ticket.name
-  });
+  const message = await insertAttachmentMessage(actor, ticket, head.size, text, schemaReady);
+  await markTicketUsed(ticket.jti, message.id);
   const patch = {
     last_message_at: message.created_at,
     last_message_preview: chat.previewOf(text, { mime: ticket.mime, name: ticket.name })
@@ -310,11 +518,13 @@ async function handleCompleteUpload(req, res) {
   });
 }
 
+function isVideoMessage(message) {
+  const mime = String((message && (message.attachment_original_mime || message.attachment_mime)) || '');
+  const name = String((message && (message.attachment_original_name || message.attachment_name)) || '');
+  return mime.indexOf('video/') === 0 || isVideoMime(mime, name);
+}
+
 async function transcodeMessage(message) {
-  if (!message) throw httpError('File not found.', 404);
-  if (message.attachment_status === 'ready' && String(message.attachment_mime || '') === 'video/mp4' && message.attachment_path && message.attachment_path.indexOf('.orig.') === -1) {
-    return message;
-  }
   const originalPath = message.attachment_original_path || message.attachment_path;
   if (!originalPath) throw httpError('File not found.', 404);
   const inputBuf = await chat.downloadObject(originalPath);
@@ -332,7 +542,8 @@ async function transcodeMessage(message) {
       attachment_mime: 'video/mp4',
       attachment_size: outBuf.length,
       attachment_name: String(message.attachment_original_name || message.attachment_name || 'video').replace(/\.[^.]+$/, '') + '.mp4',
-      attachment_status: 'ready'
+      attachment_status: 'ready',
+      attachment_locked_at: null
     });
     return updated || message;
   } finally {
@@ -353,14 +564,25 @@ async function handleTranscode(req, res) {
       return chat.send(res, 403, { error: 'You can only process files from your own chat.' });
     }
   }
-  if (message.attachment_status === 'ready' && String(message.attachment_mime || '').indexOf('video/') === 0) {
+  if (!isVideoMessage(message)) {
+    return chat.send(res, 400, { error: 'Only a pending video can be compressed.' });
+  }
+  if (message.attachment_status === 'ready') {
     return chat.send(res, 200, { message: chat.publicMessage(message) });
   }
+  if (message.attachment_status === 'failed') {
+    return chat.send(res, 200, { message: chat.publicMessage(message) });
+  }
+  const claimed = await claimTranscode(message);
+  if (!claimed) {
+    const current = await chat.findMessage(message.id);
+    return chat.send(res, 200, { message: chat.publicMessage(current || message) });
+  }
   try {
-    const updated = await transcodeMessage(message);
+    const updated = await transcodeMessage(claimed);
     return chat.send(res, 200, { message: chat.publicMessage(updated) });
   } catch (e) {
-    const failed = await patchMessage(message.id, { attachment_status: 'failed' });
+    const failed = await patchMessage(message.id, { attachment_status: 'failed', attachment_locked_at: null });
     return chat.send(res, 200, {
       message: chat.publicMessage(failed || Object.assign({}, message, { attachment_status: 'failed' })),
       error: 'The video could not be compressed. The original file is still available.'
@@ -381,7 +603,7 @@ async function handleFileUrl(req, res) {
       return chat.send(res, 403, { error: 'You can only open files from your own chat.' });
     }
   }
-  const preferOriginal = String((req.query && req.query.original) || '') === '1' || message.attachment_status === 'failed' || message.attachment_status === 'processing';
+  const preferOriginal = String((req.query && req.query.original) || '') === '1' || message.attachment_status === 'failed' || message.attachment_status === 'processing' || message.attachment_status === 'pending';
   const objectPath = preferOriginal
     ? (message.attachment_original_path || message.attachment_path)
     : (message.attachment_path || message.attachment_original_path);
@@ -425,5 +647,7 @@ module.exports = {
   handleUploadAction,
   transcodeMessage,
   normalizeMime,
-  isVideoMime
+  isVideoMime,
+  magicMatches,
+  isAllowedUpload
 };

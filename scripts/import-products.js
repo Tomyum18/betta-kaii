@@ -58,6 +58,10 @@ function parseArgs(argv) {
 }
 
 function parseCsv(text) {
+  return parseCsvTable(text).rows;
+}
+
+function parseCsvTable(text) {
   const rows = [];
   let row = [];
   let cell = '';
@@ -76,13 +80,73 @@ function parseCsv(text) {
     else if (ch !== '\r') cell += ch;
   }
   if (cell.length || row.length) { row.push(cell); rows.push(row); }
-  if (!rows.length) return [];
+  if (!rows.length) return { headers: [], rows: [] };
   const headers = rows[0].map((h) => String(h || '').trim().toLowerCase().replace(/\s+/g, '_'));
-  return rows.slice(1).filter((r) => r.some((c) => String(c || '').trim())).map((r) => {
-    const obj = {};
-    headers.forEach((h, idx) => { obj[h] = String(r[idx] == null ? '' : r[idx]).trim(); });
-    return obj;
-  });
+  return {
+    headers,
+    rows: rows.slice(1).filter((r) => r.some((c) => String(c || '').trim())).map((r) => {
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = String(r[idx] == null ? '' : r[idx]).trim(); });
+      return obj;
+    })
+  };
+}
+
+function hasColumn(headers, names) {
+  return names.some((name) => headers.includes(name));
+}
+
+function sheetValue(row, names) {
+  for (const name of names) {
+    if (Object.prototype.hasOwnProperty.call(row, name) && row[name] !== '') return row[name];
+  }
+  return '';
+}
+
+function buildProductWrite(row, headers, existing, index) {
+  const code = row.code;
+  const status = statusOf(row);
+  const provided = {
+    name: row.name,
+    price: Number(row.price),
+    status
+  };
+  if (hasColumn(headers, ['sku']) && row.sku) provided.sku = row.sku;
+  if (hasColumn(headers, ['category', 'tail_type'])) {
+    const category = sheetValue(row, ['category', 'tail_type']);
+    if (category) provided.category = category;
+  }
+  if (hasColumn(headers, ['stock']) && row.stock !== '') provided.stock = status === 'Sold' ? 0 : Number(row.stock);
+  if (hasColumn(headers, ['grade']) && row.grade) provided.grade = row.grade;
+  if (hasColumn(headers, ['description']) && row.description) provided.description = row.description;
+  if (hasColumn(headers, ['sex']) && row.sex) provided.sex = row.sex;
+  if (hasColumn(headers, ['age']) && row.age !== '') provided.age = Number(row.age);
+  if (hasColumn(headers, ['size']) && row.size) provided.size = row.size;
+  if (hasColumn(headers, ['img_key']) && row.img_key) provided.img_key = row.img_key;
+  if (hasColumn(headers, ['sort_order']) && row.sort_order !== '') provided.sort_order = Number(row.sort_order);
+
+  if (existing) {
+    return { mode: 'update', code, patch: provided };
+  }
+  return {
+    mode: 'insert',
+    code,
+    patch: Object.assign({
+      code,
+      sku: provided.sku || code,
+      category: provided.category || null,
+      stock: provided.stock != null ? provided.stock : (status === 'Sold' ? 0 : 1),
+      grade: provided.grade || null,
+      description: provided.description || null,
+      sex: provided.sex || null,
+      age: provided.age == null ? null : provided.age,
+      size: provided.size || null,
+      img_key: provided.img_key || null,
+      sort_order: provided.sort_order == null ? index : provided.sort_order,
+      video_path: null,
+      poster_path: null
+    }, provided)
+  };
 }
 
 function env(name) {
@@ -167,7 +231,9 @@ async function main() {
     throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before importing.');
   }
 
-  const rows = parseCsv(fs.readFileSync(csvPath, 'utf8'));
+  const table = parseCsvTable(fs.readFileSync(csvPath, 'utf8'));
+  const rows = table.rows;
+  const headers = table.headers;
   if (!rows.length) throw new Error('The CSV has no product rows.');
 
   const existing = (!args.dryRun || (supabaseUrl() && serviceKey()))
@@ -186,27 +252,11 @@ async function main() {
     seen.add(code);
     const videoFile = findVideo(dir, row.video || row.video_file_name || row.video_filename, code);
     const trimStart = Number(row.trim_start || row.trim || 0) || 0;
-    const status = statusOf(row);
-    const record = {
-      code,
-      sku: row.sku || code,
-      name: row.name,
-      price: Number(row.price),
-      status,
-      category: row.category || row.tail_type || null,
-      stock: status === 'Sold' ? 0 : (row.stock === '' || row.stock == null ? 1 : Number(row.stock)),
-      grade: row.grade || null,
-      description: row.description || null,
-      sex: row.sex || null,
-      age: row.age === '' || row.age == null ? null : Number(row.age),
-      size: row.size || null,
-      img_key: row.img_key || null,
-      sort_order: row.sort_order === '' || row.sort_order == null ? i : Number(row.sort_order),
-      video_path: existingByCode.get(code) ? existingByCode.get(code).video_path : null,
-      poster_path: existingByCode.get(code) ? existingByCode.get(code).poster_path : null
-    };
+    const current = existingByCode.get(code) || null;
+    const write = buildProductWrite(row, headers, current, i);
+    const status = write.patch.status;
 
-    console.log((args.dryRun ? '[dry-run] ' : '') + code + ' · ' + record.name + ' · ' + status + (videoFile ? ' · ' + path.basename(videoFile) : ' · no video'));
+    console.log((args.dryRun ? '[dry-run] ' : '') + code + ' · ' + row.name + ' · ' + status + (videoFile ? ' · ' + path.basename(videoFile) : ' · no video') + (current ? ' · update provided columns' : ' · insert new'));
 
     if (videoFile) {
       const clipPath = path.join(workDir, code + '.mp4');
@@ -215,23 +265,31 @@ async function main() {
       await media.extractPoster(videoFile, posterPath, { trimStart });
       const clipStat = fs.statSync(clipPath);
       console.log('  clip ' + Math.round(clipStat.size / 1024) + ' KB, poster ' + Math.round(fs.statSync(posterPath).size / 1024) + ' KB');
-      record.video_path = code + '/' + code + '.mp4';
-      record.poster_path = code + '/' + code + '.jpg';
+      write.patch.video_path = code + '/' + code + '.mp4';
+      write.patch.poster_path = code + '/' + code + '.jpg';
       if (!args.dryRun) {
-        await uploadPublic(record.video_path, clipPath, 'video/mp4');
-        await uploadPublic(record.poster_path, posterPath, 'image/jpeg');
+        await uploadPublic(write.patch.video_path, clipPath, 'video/mp4');
+        await uploadPublic(write.patch.poster_path, posterPath, 'image/jpeg');
       }
     }
 
     if (!args.dryRun) {
-      await sb('/rest/v1/products', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal'
-        },
-        body: JSON.stringify(record)
-      });
+      if (write.mode === 'insert') {
+        await sb('/rest/v1/products', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal'
+          },
+          body: JSON.stringify(write.patch)
+        });
+      } else {
+        await sb('/rest/v1/products?code=eq.' + encodeURIComponent(code), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify(write.patch)
+        });
+      }
     }
   }
 
@@ -254,7 +312,15 @@ async function main() {
   console.log(args.dryRun ? 'Dry run finished. Nothing was uploaded.' : 'Import finished.');
 }
 
-main().catch((err) => {
-  console.error(err.message || err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err.message || err);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  parseCsvTable,
+  buildProductWrite,
+  statusOf
+};

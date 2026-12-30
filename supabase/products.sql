@@ -70,8 +70,8 @@ grant all on public.products to service_role;
 drop policy if exists "products public read" on public.products;
 drop policy if exists "products anon write" on public.products;
 
--- Seed the current six gallery listings. Reruns refresh catalogue fields and
--- keep any video or poster paths already uploaded for that code.
+-- Seed the current six gallery listings. Reruns insert only missing codes and
+-- never reset a fish that David has already marked Sold or edited.
 insert into public.products (
   code, sku, name, price, status, category, stock, grade, description,
   sex, age, size, img_key, video_path, poster_path, sort_order
@@ -94,19 +94,4 @@ insert into public.products (
   ('BK-WT-006', 'BK-WT-006', 'Wild Type Betta Mahachaiensis', 40.00, 'Sold', 'Wild Betta', 0, 'Wild',
    'Wild-type Betta mahachaiensis with iridescent blue-green scaling and dark fins edged in colour.',
    'Female', 6.0, 'S', 'wild', null, null, 5)
-on conflict (code) do update set
-  sku = excluded.sku,
-  name = excluded.name,
-  price = excluded.price,
-  status = excluded.status,
-  category = excluded.category,
-  stock = excluded.stock,
-  grade = excluded.grade,
-  description = excluded.description,
-  sex = excluded.sex,
-  age = excluded.age,
-  size = excluded.size,
-  img_key = excluded.img_key,
-  sort_order = excluded.sort_order,
-  video_path = coalesce(public.products.video_path, excluded.video_path),
-  poster_path = coalesce(public.products.poster_path, excluded.poster_path);
+on conflict (code) do nothing;

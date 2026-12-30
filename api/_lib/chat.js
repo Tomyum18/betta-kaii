@@ -20,10 +20,7 @@ const VIDEO_MIME = {
   'video/3gpp': '3gp',
   'video/3gpp2': '3g2',
   'video/webm': 'webm',
-  'video/x-matroska': 'mkv',
-  'video/x-msvideo': 'avi',
-  'video/mpeg': 'mpeg',
-  'application/octet-stream': 'bin'
+  'video/x-matroska': 'mkv'
 };
 const DEFAULT_ORIGINS = [
   'https://tomyum18.github.io',
@@ -270,7 +267,7 @@ function publicMessage(row) {
       name: row.attachment_name || row.attachment_original_name || 'attachment',
       mime: row.attachment_mime || row.attachment_original_mime || 'application/octet-stream',
       size: row.attachment_size || 0,
-      status: row.attachment_status || (row.attachment_path ? 'ready' : 'processing'),
+      status: row.attachment_status || (row.attachment_path ? 'ready' : 'pending'),
       originalName: row.attachment_original_name || row.attachment_name || 'attachment'
     } : null
   };
@@ -689,17 +686,27 @@ async function handle(req, res, action) {
       const conversation = await requireCustomer(req);
       const body = await readBody(req);
       const text = cleanMessage(body.body);
-      if (!text) return send(res, 400, { error: 'Write a message first.' });
+      const attachment = body.attachment ? decodeAttachment(body.attachment) : null;
+      if (!text && !attachment) return send(res, 400, { error: 'Write a message or attach a picture or PDF.' });
       const fish = fishSnapshot(body.fish);
+      let attachmentPath = null;
+      if (attachment) {
+        attachmentPath = conversation.id + '/' + crypto.randomUUID() + '.' + attachment.ext;
+        await uploadObject(attachmentPath, attachment.buf, attachment.mime);
+      }
       const message = await insertMessage({
         conversation_id: conversation.id,
         sender: 'customer',
-        body: text
+        body: text || null,
+        attachment_path: attachmentPath,
+        attachment_name: attachment ? attachment.name : null,
+        attachment_mime: attachment ? attachment.mime : null,
+        attachment_size: attachment ? attachment.size : null
       });
       const patch = {
         unread_for_staff: true,
         last_message_at: message.created_at,
-        last_message_preview: previewOf(text)
+        last_message_preview: previewOf(text, attachment)
       };
       if (fish) Object.assign(patch, fish);
       const updated = await updateConversation(conversation.id, patch);
@@ -887,6 +894,7 @@ module.exports = {
   sha256,
   timingSafeEqual,
   sb,
+  sbSelect,
   verifyStaffToken,
   signPlayToken,
   verifyPlayToken

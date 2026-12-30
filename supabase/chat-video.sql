@@ -7,6 +7,21 @@ alter table public.chat_messages add column if not exists attachment_status text
 alter table public.chat_messages add column if not exists attachment_original_path text;
 alter table public.chat_messages add column if not exists attachment_original_mime text;
 alter table public.chat_messages add column if not exists attachment_original_name text;
+alter table public.chat_messages add column if not exists attachment_locked_at timestamptz;
+
+create table if not exists public.chat_upload_tickets (
+  jti text primary key,
+  conversation_id uuid not null,
+  object_path text not null,
+  message_id uuid,
+  used_at timestamptz,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.chat_upload_tickets enable row level security;
+revoke all on public.chat_upload_tickets from anon, authenticated;
+grant all on public.chat_upload_tickets to service_role;
 
 update public.chat_messages
 set attachment_status = 'ready'
@@ -18,7 +33,7 @@ alter table public.chat_messages
   add constraint chat_messages_attachment_status_check
   check (
     attachment_status is null
-    or attachment_status in ('ready', 'processing', 'failed')
+    or attachment_status in ('pending', 'ready', 'processing', 'failed')
   );
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -38,10 +53,7 @@ values (
     'video/3gpp',
     'video/3gpp2',
     'video/webm',
-    'video/x-matroska',
-    'video/x-msvideo',
-    'video/mpeg',
-    'application/octet-stream'
+    'video/x-matroska'
   ]
 )
 on conflict (id) do update set

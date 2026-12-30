@@ -51,7 +51,7 @@ In the SQL editor, run these files in order:
 5. `supabase/media.sql`
 6. `supabase/chat-video.sql`
 
-`products.sql`, `media.sql`, and `chat-video.sql` are safe to run more than once. Re-running `products.sql` refreshes the six seed listings and keeps any video or poster paths already uploaded.
+`products.sql`, `media.sql`, and `chat-video.sql` are safe to run more than once. Re-running `products.sql` inserts a seed fish only when that code is missing. It does not reset a Sold fish back to Live.
 
 The Vercel project already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `DASHBOARD_PASSWORD`. The import script uses the same two Supabase variables. No new paid service is required.
 
@@ -69,6 +69,8 @@ node scripts/import-products.js --dir ./videos --csv ./products.csv --dry-run
 # Compress, upload, and upsert the fish in the sheet.
 node scripts/import-products.js --dir ./videos --csv ./products.csv
 ```
+
+The import updates only the columns present in the sheet, plus the video and poster paths when a clip is uploaded. A simple sheet does not wipe category, grade, description, sex, age, size, image key, or stock. Stock changes only when the sheet has a `stock` column. A new code is inserted only when that fish is not already in the table.
 
 5. If a fish is no longer for sale, either set its sheet `status` to `Sold`, or leave it out of the sheet and ask the assistant to run:
 
