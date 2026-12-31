@@ -43,7 +43,7 @@ The project already exists. Do not create another one. Chat pictures and PDFs st
 2. Run `supabase/schema.sql`.
 3. Run `supabase/storage.sql`. This creates the private bucket `chat-attachments` for PDFs and pictures. The bucket is not public.
 4. Run `supabase/password.sql`. This creates `chat_settings`, which stores only the inbox password hash. It does not insert a password.
-5. Run `supabase/products.sql`, then `supabase/media.sql`, then `supabase/chat-video.sql`. Those files add the product catalogue, the public product-media bucket, and chat video support. Details are in `PRODUCTS.md`.
+5. Run `supabase/products.sql`, then `supabase/media.sql`, then `supabase/inventory.sql`, then `supabase/chat-video.sql`. Those files add the product catalogue, the public product-media bucket, inventory fields, and chat video support. Details are in `PRODUCTS.md`.
 
 Until David changes the password, the inbox opens with `DASHBOARD_PASSWORD` if that variable is set, otherwise with the temporary password `123456`. Changing the password requires the current password. The new password is saved as a hash in Supabase, not in the browser. After that change, the old password stops working.
 

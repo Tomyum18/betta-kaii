@@ -176,6 +176,28 @@ async function compressProductClip(inputPath, outputPath, options) {
   return probe(outputPath);
 }
 
+async function compressProductPhoto(inputPath, outputPath, options) {
+  const opts = options || {};
+  const maxPx = Math.max(320, Number(opts.maxPx) || 1600);
+  const ext = String(outputPath || '').toLowerCase();
+  const args = [
+    '-y',
+    '-i', inputPath,
+    '-vf', "scale='min(" + maxPx + ",iw)':'min(" + maxPx + ",ih)':force_original_aspect_ratio=decrease",
+    '-frames:v', '1'
+  ];
+  if (ext.endsWith('.webp')) {
+    args.push('-c:v', 'libwebp', '-quality', '80');
+  } else {
+    args.push('-q:v', '3');
+  }
+  args.push(outputPath);
+  await run(ffmpegPath(), args, 60000);
+  if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size < 32) {
+    throw new Error('The product photo was empty.');
+  }
+}
+
 async function extractPoster(inputPath, outputPath, options) {
   const opts = options || {};
   const start = Math.max(0, Number(opts.trimStart) || 0);
@@ -213,6 +235,7 @@ module.exports = {
   probe,
   transcodeChatVideo,
   compressProductClip,
+  compressProductPhoto,
   extractPoster,
   tempFile,
   isPlayableH264,

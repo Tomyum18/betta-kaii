@@ -4,7 +4,8 @@
   "description": "Betta Kaii Alibaba site with built-in customer chat",
   "scripts": {
     "dev": "node scripts/dev-server.js",
-    "import-products": "node scripts/import-products.js"
+    "import-products": "node scripts/import-products.js",
+    "sync-media": "node scripts/sync-media.js"
   },
   "dependencies": {
     "ffmpeg-static": "5.2.0"

@@ -6,6 +6,7 @@ const path = require('path');
 const { URL } = require('url');
 const chat = require('../api/_lib/chat');
 const products = require('../api/_lib/products');
+const sync = require('../api/_lib/sync');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -53,16 +54,40 @@ function safeFile(urlPath) {
   return full;
 }
 
+function serveLocalMedia(req, res, urlPath) {
+  const rel = decodeURIComponent(urlPath.replace(/^\/product-media\//, ''));
+  const full = path.normalize(path.join(products.mediaDir(), rel));
+  if (!full.startsWith(products.mediaDir()) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('Not found');
+    return;
+  }
+  const ext = path.extname(full).toLowerCase();
+  res.statusCode = 200;
+  res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+  res.setHeader('Cache-Control', 'no-store');
+  fs.createReadStream(full).pipe(res);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
   if (url.pathname === '/api/products' || url.pathname === '/api/products/') {
     req.query = Object.fromEntries(url.searchParams.entries());
     return products.handle(req, res);
   }
+  if (url.pathname.startsWith('/api/sync/')) {
+    const action = url.pathname.slice('/api/sync/'.length).replace(/\/$/, '');
+    req.query = Object.fromEntries(url.searchParams.entries());
+    return sync.handle(req, res, action);
+  }
   if (url.pathname.startsWith('/api/chat/')) {
     const action = url.pathname.slice('/api/chat/'.length).replace(/\/$/, '');
     req.query = Object.fromEntries(url.searchParams.entries());
     return chat.handle(req, res, action);
+  }
+  if (url.pathname.startsWith('/product-media/')) {
+    return serveLocalMedia(req, res, url.pathname);
   }
 
   const file = safeFile(url.pathname);

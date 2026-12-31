@@ -2,41 +2,34 @@
 
 This workflow is for the Alibaba site in `alibaba/index.html`. Root `index.html` is the first site version and is not part of this catalogue.
 
-The storefront reads `public.products` through `/api/products`. If that table is empty or the API cannot be reached, the page keeps the six hard-coded gallery listings so it never goes blank.
+The storefront reads `public.products` through `/api/products`. If that table is empty or the API cannot be reached, the page keeps the hard-coded gallery listings so it never goes blank. Sold fish are not shown. `BK-WT-006` is Sold and stays off the public storefront.
 
-Product clips and posters live in the public Supabase bucket `product-media`. Chat videos stay in the private `chat-attachments` bucket.
+Product clips, posters, and photos live in the public Supabase bucket `product-media`. Chat videos stay in the private `chat-attachments` bucket.
 
-## Sheet columns
+## Inventory sheet
 
-David drops new videos into a Google Drive folder and keeps a simple sheet next to them. Export that sheet as CSV before asking the assistant to import.
+Staff upload fish videos and photos to Google Drive, in tail-type folders. File names start with the fish code, for example `HM-012.mp4`, `HM-012_2.jpg`, or `BK-HM-012_3.mov`.
 
-| Column | Required | Meaning |
-| --- | --- | --- |
-| `code` | Yes | Fish code, for example `BK-CT-001`. This is the same value as the SKU on the current cards. |
-| `name` | Yes | Display name. |
-| `price` | Yes | Catalogue price number already used for that fish. Do not invent a new price. The storefront cards still show USD $2.50–$7.00 by quotation. |
-| `status` | Yes | `Live` or `Sold`. |
-| `video` | Yes for a clip | File name in the Drive folder, for example `BK-CT-001.mp4`. `video_file_name` is also accepted. |
-| `trim_start` | No | Seconds to skip at the start of the source clip. Default `0`. |
-| `category` | No | Tail type, for example `Crowntail`. |
-| `stock` | No | Count used by the current cards. Sold fish are stored as `0`. |
-| `grade` | No | Grade label already shown on the card. |
-| `description` | No | Card description. |
-| `sex` | No | `Male` or `Female`. |
-| `age` | No | Age in months. |
-| `size` | No | `S`, `M`, `L`, or `XL`. |
-| `sort_order` | No | Display order. Lower numbers appear first. |
+The Google Sheet **Betta Kaii Inventory** uses these columns:
 
-A starter CSV is in `scripts/product-sheet-template.csv`. Copy it, keep the header row, and replace the sample line with the current fish.
+`Code | Tail type | Name | Status | Listing month | Size | Gender | Price (USD) | Media files | Media folder link | On website | Notes | Added by bot (date) | Last synced`
 
-Target clip after import:
+- Codes look like `BK-<PREFIX>-###`. Prefixes: `PK`, `HM`, `DTH`, `RT`, `VT`, `DTV`, `FT`, `CT`, `KC`, `RE`, `DEP`, `DE`, `WT`, `AL`. The legacy Plakat code `BK-GH-003` stays valid.
+- Status values: `Available`, `Reserved`, `Sold`. `Available` is stored as `Live`.
+- Size values: `S`, `M`, `L`, `XL`, or blank.
+- Gender values: `Male`, `Female`, `Pair`, or blank.
+- A blank name is stored as `<Tail type> <code>`.
+- A blank price stays `null`. The storefront then shows **Price on request**.
 
-- 5 to 10 seconds when the source is long enough
-- 720p or smaller
-- muted
-- H.264 MP4, `yuv420p`, `+faststart`
-- about 1 to 2 MB
-- a JPEG poster from the first kept frame
+A scheduled job on a separate Linux machine reads Drive and the sheet, downloads new files, then runs `scripts/sync-media.js`. When staff set Status to Sold, the job calls the status endpoint and the fish leaves the website.
+
+## Display rules
+
+- Sold and Hidden fish are omitted from `/api/products` and from the storefront, including the hard-coded fallback.
+- Reserved fish stay visible with a **Reserved** badge. Chat stays available. Cart, checkout, and PayPal paths refuse them.
+- Live fish keep the current lazy video and poster behaviour. The card uses the first media item.
+- The detail view can switch among videos and photos. Photos render as images.
+- Gender and Size appear wherever the card or detail view already shows fish attributes.
 
 ## One-time setup
 
@@ -49,54 +42,177 @@ In the SQL editor, run these files in order:
 3. `supabase/password.sql` (already applied for the inbox password hash)
 4. `supabase/products.sql`
 5. `supabase/media.sql`
-6. `supabase/chat-video.sql`
+6. `supabase/inventory.sql`
+7. `supabase/chat-video.sql`
 
-`products.sql`, `media.sql`, and `chat-video.sql` are safe to run more than once. Re-running `products.sql` inserts a seed fish only when that code is missing. It does not reset a Sold fish back to Live.
+`products.sql`, `media.sql`, `inventory.sql`, and `chat-video.sql` are safe to run more than once. Re-running `products.sql` inserts a seed fish only when that code is missing. It does not reset a Sold fish back to Live. `inventory.sql` adds columns, migrates the existing single clip into `media`, and does not reset existing rows.
 
-The Vercel project already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `DASHBOARD_PASSWORD`. The import script uses the same two Supabase variables. No new paid service is required.
+The Vercel project already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `DASHBOARD_PASSWORD`. Add **`SYNC_TOKEN`**: a long random secret used only by the scheduled job. If `SYNC_TOKEN` is unset, every `/api/sync/*` route returns 503. The service role key is never sent to the job or the browser.
 
-## How David adds new fish videos
+## Older CSV import
 
-1. Put the new clips in the Google Drive folder. Use a clear file name, preferably the fish code.
-2. Update the sheet: one row per fish that should stay on the site. Fill `code`, `name`, `price`, `status`, and `video`. Add `trim_start` if the useful part of the clip starts later.
-3. Download the Drive folder to the assistant computer, and export the sheet as CSV.
-4. Ask the assistant to import. The assistant runs:
+The previous CSV import remains available:
 
 ```bash
-# See the plan first. Nothing is uploaded.
 node scripts/import-products.js --dir ./videos --csv ./products.csv --dry-run
-
-# Compress, upload, and upsert the fish in the sheet.
 node scripts/import-products.js --dir ./videos --csv ./products.csv
 ```
 
-The import updates only the columns present in the sheet, plus the video and poster paths when a clip is uploaded. A simple sheet does not wipe category, grade, description, sex, age, size, image key, or stock. Stock changes only when the sheet has a `stock` column. A new code is inserted only when that fish is not already in the table.
+That script still writes with the Supabase service role key. Prefer the scheduled job and `scripts/sync-media.js` for the Drive workflow.
 
-5. If a fish is no longer for sale, either set its sheet `status` to `Sold`, or leave it out of the sheet and ask the assistant to run:
+## Admin sync API
 
-```bash
-node scripts/import-products.js --dir ./videos --csv ./products.csv --remove-missing
+All routes require:
+
+```http
+Authorization: Bearer <SYNC_TOKEN>
 ```
 
-Without `--remove-missing`, fish that are absent from the sheet stay as they are.
+The compare is constant-time. Missing or wrong tokens return 401. Unset `SYNC_TOKEN` returns 503. JSON bodies are limited to 256 KB. Each client IP is limited to 60 requests per minute. Upload URLs accept compressed files only: `.mp4` up to 10 MB, `.jpg` / `.jpeg` / `.webp` up to 5 MB. Object paths stay under the fish code.
 
-6. Open `https://betta-kaii.vercel.app/alibaba/` and check the cards. A fish with a clip shows the poster first, then a muted looping video while the card is on screen. A fish with no clip keeps its current photo.
+### `POST /api/sync/upload-url`
 
-Sold fish stay on the page and show **Sold**, matching the current Sold out cards.
+Create a signed upload URL in `product-media`.
+
+```json
+{ "code": "BK-HM-012", "fileName": "BK-HM-012-01.mp4", "size": 1234567 }
+```
+
+Response:
+
+```json
+{
+  "code": "BK-HM-012",
+  "path": "BK-HM-012/BK-HM-012-01.mp4",
+  "mime": "video/mp4",
+  "kind": "video",
+  "maxBytes": 10485760,
+  "uploadUrl": "https://…",
+  "method": "PUT",
+  "token": "…",
+  "headers": { "Content-Type": "video/mp4" }
+}
+```
+
+Upload the file with `PUT` to `uploadUrl`.
+
+### `POST /api/sync/upsert`
+
+Create or patch a product by `code`. Only provided fields are written. Media is never wiped unless you pass `mediaMode: "replace"`. An empty replace is refused unless `allowEmptyMedia` is true.
+
+```json
+{
+  "code": "BK-HM-012",
+  "name": "",
+  "status": "Available",
+  "tailType": "Halfmoon",
+  "listingMonth": "2026-12",
+  "size": "M",
+  "gender": "Pair",
+  "price": null,
+  "mediaMode": "append",
+  "media": [
+    {
+      "type": "video",
+      "path": "BK-HM-012/BK-HM-012-01.mp4",
+      "poster": "BK-HM-012/BK-HM-012-01.jpg",
+      "sourceFileId": "drive-file-id"
+    }
+  ]
+}
+```
+
+`Available` is stored as `Live`. `mediaMode` may be `append` (default) or `replace`.
+
+### `POST /api/sync/status`
+
+```json
+{ "code": "BK-WT-006", "status": "Sold" }
+```
+
+Accepted statuses: `Available`, `Live`, `Reserved`, `Sold`, `Hidden`.
+
+### `POST /api/sync/remove-media`
+
+Optional. Removes objects under that fish code. Omit `paths` to remove every current media object.
+
+```json
+{ "code": "BK-HM-012", "paths": ["BK-HM-012/BK-HM-012-01.mp4"] }
+```
+
+### `GET /api/sync/products`
+
+Lists every product with all fields and statuses, including Sold and Hidden, plus `media` and `importedDriveIds`. The job uses this to skip Drive files that were already imported.
+
+## Local CLI for the scheduled job
+
+```bash
+# See the plan first. Nothing is uploaded.
+SYNC_TOKEN=… SYNC_API_BASE=http://127.0.0.1:3000 \
+  node scripts/sync-media.js --manifest ./manifest.json --dry-run
+
+# Compress, upload, and upsert.
+SYNC_TOKEN=… node scripts/sync-media.js --manifest ./manifest.json
+```
+
+`SYNC_API_BASE` defaults to `https://betta-kaii.vercel.app`. `ffmpeg` must be on the PATH, or `ffmpeg-static` must be installed.
+
+Manifest example:
+
+```json
+{
+  "fish": [
+    {
+      "code": "BK-HM-012",
+      "tailType": "Halfmoon",
+      "name": "",
+      "status": "Live",
+      "listingMonth": "2026-12",
+      "size": "",
+      "gender": "",
+      "price": null,
+      "files": [
+        { "path": "/local/HM-012.mp4", "driveFileId": "abc", "order": 1 },
+        { "path": "/local/HM-012_2.jpg", "driveFileId": "def", "order": 2 }
+      ]
+    }
+  ],
+  "statusOnly": [
+    { "code": "BK-WT-006", "status": "Sold" }
+  ]
+}
+```
+
+For each file the CLI:
+
+- Accepts MP4, MOV/HEVC, 3GP, WebM, and MKV video, plus JPG, PNG, WebP, and HEIC when ffmpeg can decode it
+- Compresses video to muted H.264 `yuv420p` MP4, `+faststart`, at most 720p, about 5–10 seconds, with a JPEG poster
+- Resizes photos to at most 1600 px and writes JPEG
+- Skips files whose `driveFileId` is already stored on the product
+- Prints one JSON result per fish (`ok` or `error`, uploaded paths) so the job can write back to the sheet
+
+The CLI is idempotent: a second run with the same Drive file ids does not import those files again.
+
+Target clip after sync:
+
+- 5 to 10 seconds when the source is long enough
+- 720p or smaller
+- muted
+- H.264 MP4, `yuv420p`, `+faststart`
+- about 1 to 2 MB
+- a JPEG poster from the first kept frame
 
 ## Local import check
 
 ```bash
 cp .env.example .env
-# fill SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
-node scripts/import-products.js --dir ./videos --csv ./scripts/product-sheet-template.csv --dry-run
+# fill SYNC_TOKEN for the CLI, or SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for the older CSV import
+CHAT_LOCAL_STORE=1 SYNC_TOKEN=local-sync-token PORT=3000 node scripts/dev-server.js
 ```
-
-`ffmpeg` must be on the PATH, or `ffmpeg-static` must be installed with `npm install`.
 
 ## Limits that matter
 
 - Supabase Free: 1 GB file storage, 5 GB egress plus 5 GB cached egress, 50 MB max file. Product clips are small, but chat originals can be up to 50 MB. A busy week of chat video can use the free egress.
 - Supabase Pro, if David later needs it: 100 GB storage and 250 GB egress, then usage charges. This change does not require Pro.
-- Vercel function request bodies stay at 4.5 MB, which is why chat files upload straight to Supabase with a signed URL.
+- Vercel function request bodies stay at 4.5 MB, which is why product files and chat files upload straight to storage with a signed URL.
 - Chat transcoding uses a Node function with `maxDuration` 300 seconds and the `ffmpeg-static` binary. Hobby and Pro both allow 300 seconds with Fluid compute. `/tmp` is 500 MB, enough for a 50 MB original plus the compressed MP4.
