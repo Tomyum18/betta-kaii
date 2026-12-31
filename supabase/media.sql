@@ -10,7 +10,7 @@ values (
   'product-media',
   true,
   10485760,
-  array['video/mp4', 'image/jpeg']
+  array['video/mp4', 'image/jpeg', 'image/webp']
 )
 on conflict (id) do update set
   public = true,

@@ -293,7 +293,7 @@
       "@type": "ItemList",
       "@id": "https://tomyum18.github.io/betta-kaii/alibaba/#gallery",
       "name": "Gallery listings currently shown on the Betta Kaii storefront",
-      "numberOfItems": 6,
+      "numberOfItems": 5,
       "itemListElement": [
         {
           "@type": "ListItem",
@@ -408,32 +408,6 @@
             "sku": "BK-PK-005",
             "category": "Plakat",
             "description": "Short-finned plakat with a koi-style red, white and blue pattern. Grade label on the listing: Show Grade. Price range USD $2.50–$7.00. Final price by quotation. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper.",
-            "brand": {
-              "@type": "Brand",
-              "name": "Betta Kaii"
-            },
-            "offers": {
-              "@type": "AggregateOffer",
-              "priceCurrency": "USD",
-              "lowPrice": "2.50",
-              "highPrice": "7.00",
-              "url": "https://tomyum18.github.io/betta-kaii/alibaba/",
-              "description": "Every listed betta shows a fish price range of USD $2.50–$7.00. The final fish price is by quotation. This is not a fixed checkout price. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper. Payment 1 to Betta Kaii is the quoted fish price plus the Indonesia-side export fee. Payment 2 is paid directly to the Destination Transhipper and is separate from this range.",
-              "seller": {
-                "@id": "https://tomyum18.github.io/betta-kaii/alibaba/#organization"
-              }
-            }
-          }
-        },
-        {
-          "@type": "ListItem",
-          "position": 6,
-          "item": {
-            "@type": "Product",
-            "name": "Wild Type Betta Mahachaiensis",
-            "sku": "BK-WT-006",
-            "category": "Wild Betta",
-            "description": "Wild-type Betta mahachaiensis with iridescent blue-green scaling and dark fins edged in colour. Grade label on the listing: Wild. Price range USD $2.50–$7.00. Final price by quotation. This range does not include transhipping cost, either the Indonesia-side domestic and export leg or the destination transhipper.",
             "brand": {
               "@type": "Brand",
               "name": "Betta Kaii"
@@ -1162,6 +1136,12 @@ section.block{padding:72px 0}
 .pill-in{background:var(--teal-t);color:var(--teal-d)}
 .pill-low{background:var(--amber-t);color:var(--amber)}
 .pill-out{background:var(--red-t);color:var(--red)}
+.pill-reserved{background:var(--amber-t);color:var(--amber)}
+.detail-media-wrap{display:flex;flex-direction:column;background:#0b1220;min-width:0}
+.media-thumbs{display:flex;gap:8px;flex-wrap:wrap;padding:10px;background:#0b1220}
+.media-thumbs button{border:2px solid transparent;border-radius:10px;padding:0;overflow:hidden;width:64px;height:48px;background:#0b1220}
+.media-thumbs button.active{border-color:var(--mag)}
+.media-thumbs img,.media-thumbs video{width:100%;height:100%;object-fit:cover;display:block}
 .pill-draft{background:var(--soft);color:var(--slate)}
 .pill-plain{background:var(--soft);color:var(--slate)}
 .pill-plain::before{display:none}
@@ -1468,6 +1448,7 @@ tr.out td{background:#FFF6F5}
   .fact-grid{grid-template-columns:repeat(2,1fr)}
   .two-col{grid-template-columns:1fr}
   .detail{grid-template-columns:1fr}
+  .detail-media-wrap{min-width:0}
   .detail-media{min-height:0;aspect-ratio:4/3;max-height:70vh}
   .detail-media img,.detail-media video{max-height:70vh}
 }
@@ -2220,7 +2201,7 @@ tr.out td{background:#FFF6F5}
       <div class="pills" id="catPills" role="tablist" aria-label="Categories"></div>
       <div class="tools-row">
         <div class="search"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="colSearch" placeholder="Search by name, SKU or colour" aria-label="Search bettas"></div>
-        <select class="select" id="colSex" aria-label="Filter by sex"><option value="All">All sexes</option><option>Male</option><option>Female</option></select>
+        <select class="select" id="colSex" aria-label="Filter by gender"><option value="All">All genders</option><option>Male</option><option>Female</option><option>Pair</option></select>
         <select class="select" id="colSize" aria-label="Filter by size"><option value="All">All sizes</option><option value="S">Size S</option><option value="M">Size M</option><option value="L">Size L</option><option value="XL">Size XL</option></select>
         <select class="select" id="colSort" aria-label="Sort">
           <option value="featured">Sort: Featured</option>
@@ -2373,7 +2354,7 @@ const IMG=window.__BK_IMG;
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const usd=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const usd=n=>n==null||n===''?'Price on request':'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const icon=(id,cls='ic')=>'<svg class="'+cls+'"><use href="#'+id+'"/></svg>';
 const LOW=2;
 const STATUSES=['Pending','Quarantine','Shipped to Transhipper','Delivered','Cancelled'];
@@ -2409,9 +2390,9 @@ function seedFish(){
     ['giant','Giant Copper Candy HMPK','BK-GH-003','Plakat',85,2,'Show Grade','Copper-bodied giant halfmoon plakat with candy patterning and warm orange fins.',true],
     ['halfmoon','Halfmoon Red Teal','BK-HM-004','Halfmoon',60,5,'Show Grade','Red and teal halfmoon with a broad, rounded tail spread.',true],
     ['plakat','Plakat Koi Galaxy','BK-PK-005','Plakat',50,1,'Show Grade','Short-finned plakat with a koi-style red, white and blue pattern.',true],
-    ['wild','Wild Type Betta Mahachaiensis','BK-WT-006','Wild Betta',40,0,'Wild','Wild-type Betta mahachaiensis with iridescent blue-green scaling and dark fins edged in colour.',true]
+    ['wild','Wild Type Betta Mahachaiensis','BK-WT-006','Wild Betta',40,0,'Wild','Wild-type Betta mahachaiensis with iridescent blue-green scaling and dark fins edged in colour.',true,'Sold']
   ];
-  return rows.map((r,i)=>({id:'f'+(i+1),img:IMG[r[0]],name:r[1],sku:r[2],category:r[3],price:r[4],stock:r[5],grade:r[6],description:r[7],active:r[8],featured:true,order:i,sex:SPECS[i][0],age:SPECS[i][1],size:SPECS[i][2]}));
+  return rows.map((r,i)=>({id:'f'+(i+1),img:IMG[r[0]],name:r[1],sku:r[2],code:r[2],category:r[3],price:r[4],stock:r[5],grade:r[6],description:r[7],active:r[8],featured:true,order:i,sex:SPECS[i][0],gender:SPECS[i][0],age:SPECS[i][1],size:SPECS[i][2],status:r[9]||'Live'}));
 }
 function daysAgo(d){const t=new Date();t.setDate(t.getDate()-d);return t.toISOString();}
 function seedOrders(){
@@ -2465,17 +2446,40 @@ function normSpecs(s){
   const seed=seedFish();
   s.fish.forEach(f=>{
     const sd=seed.find(x=>x.sku===f.sku);
-    if(f.sex!=='Male'&&f.sex!=='Female') f.sex=sd?sd.sex:'Male';
+    const gender=f.gender||f.sex;
+    if(gender!=='Male'&&gender!=='Female'&&gender!=='Pair'&&gender!=='') f.sex=sd?sd.sex:'';
+    else f.sex=gender||'';
+    f.gender=f.sex;
     const a=Number(f.age);
-    if(f.age==null||f.age===''||isNaN(a)||a<=0) f.age=sd?sd.age:5.0;
-    f.age=Math.round(Number(f.age)*10)/10;
-    if(!SIZES.includes(f.size)) f.size=sd?sd.size:'M';
+    if(f.age==null||f.age===''||isNaN(a)||a<=0) f.age=sd?sd.age:null;
+    if(f.age!=null) f.age=Math.round(Number(f.age)*10)/10;
+    if(f.size && !SIZES.includes(f.size)) f.size=sd?sd.size:'';
   });
 }
-const ageShort=f=>Number(f.age||0).toFixed(1)+' mo';
-const ageLong=f=>Number(f.age||0).toFixed(1)+' months';
-function specRow(f){return '<div class="spec-row" aria-label="Sex '+esc(f.sex)+', age '+ageLong(f)+', size '+esc(f.size)+'"><span>'+esc(f.sex||'—')+'</span><span>'+ageShort(f)+'</span><span>Size '+esc(f.size||'—')+'</span></div>';}
-function specLine(f){return esc(f.sex||'—')+' · '+ageShort(f)+' · Size '+esc(f.size||'—');}
+const ageShort=f=>f.age==null||f.age===''?'':'<span>'+Number(f.age).toFixed(1)+' mo</span>';
+const ageLong=f=>f.age==null||f.age===''?'—':Number(f.age).toFixed(1)+' months';
+function genderOf(f){return (f&& (f.gender||f.sex))||'';}
+function specRow(f){return '<div class="spec-row" aria-label="Gender '+esc(genderOf(f)||'—')+', size '+esc(f.size||'—')+'"><span>'+esc(genderOf(f)||'—')+'</span>'+(f.age!=null&&f.age!==''?'<span>'+Number(f.age).toFixed(1)+' mo</span>':'')+'<span>Size '+esc(f.size||'—')+'</span></div>';}
+function specLine(f){return esc(genderOf(f)||'—')+(f.age!=null&&f.age!==''?' · '+Number(f.age).toFixed(1)+' mo':'')+' · Size '+esc(f.size||'—');}
+function fishStatus(f){
+  const raw=String((f&&f.status)||'').trim().toLowerCase();
+  if(raw==='sold') return 'Sold';
+  if(raw==='reserved') return 'Reserved';
+  if(raw==='hidden') return 'Hidden';
+  if(raw==='available'||raw==='live'||!raw) return 'Live';
+  return 'Live';
+}
+function isPublicFish(f){return f&&f.active!==false&&fishStatus(f)!=='Sold'&&fishStatus(f)!=='Hidden';}
+function isOrderable(f){return isPublicFish(f)&&fishStatus(f)==='Live'&&Number(f.stock||0)>0;}
+function displayName(f){
+  const name=String((f&&f.name)||'').trim();
+  if(name) return name;
+  return [f.category||f.tailType||'', f.sku||f.code||''].filter(Boolean).join(' ');
+}
+function priceLabel(f){
+  if(!f||f.price==null||f.price===''||f.priceOnRequest) return 'Price on request';
+  return '$2.50 – $7.00';
+}
 let state=load();
 function load(){
   try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s&&Array.isArray(s.fish)&&Array.isArray(s.orders)){s.cart=s.cart||[];s.checklist=s.checklist||{};normTranshippers(s);normSpecs(s);if(migrateCategories(s)){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}return s;}}}catch(e){}
@@ -2490,10 +2494,11 @@ function save(){
 let storefrontFish=null;
 const catalogFish=()=>storefrontFish||state.fish;
 const fishById=id=>catalogFish().find(f=>f.id===id)||state.fish.find(f=>f.id===id);
-const listed=()=>catalogFish().filter(f=>f.active).sort((a,b)=>(a.order||0)-(b.order||0));
+const listed=()=>catalogFish().filter(isPublicFish).sort((a,b)=>(a.order||0)-(b.order||0));
 function stockPill(f){
   if(!f.active) return '<span class="pill pill-draft">Draft</span>';
-  if(f.status==='Sold'||f.stock<=0) return '<span class="pill pill-out">Sold</span>';
+  if(fishStatus(f)==='Reserved') return '<span class="pill pill-reserved">Reserved</span>';
+  if(fishStatus(f)==='Sold'||fishStatus(f)==='Hidden') return '<span class="pill pill-draft">Hidden</span>';
   if(f.stock<=LOW) return '<span class="pill pill-low">Only '+f.stock+' left</span>';
   return '<span class="pill pill-in">In stock · '+f.stock+'</span>';
 }
@@ -2501,7 +2506,17 @@ function toast(msg){
   const t=document.createElement('div');t.className='toast';t.innerHTML=icon('i-check','ic ic-sm')+'<span>'+esc(msg)+'</span>';
   $('#toasts').appendChild(t);setTimeout(()=>t.remove(),2600);
 }
-function imgOf(f){return (f&& (f.posterUrl||f.img))||IMG.halfmoon;}
+function mediaList(f){
+  if(f&&Array.isArray(f.media)&&f.media.length) return f.media;
+  if(f&&f.videoUrl) return [{type:'video',url:f.videoUrl,posterUrl:f.posterUrl||f.img||'',path:f.videoPath||''}];
+  if(f&& (f.posterUrl||f.img)) return [{type:'photo',url:f.posterUrl||f.img,posterUrl:f.posterUrl||f.img,path:f.posterPath||''}];
+  return [];
+}
+function imgOf(f){
+  const first=mediaList(f)[0];
+  if(first) return first.posterUrl|| (first.type==='photo'?first.url:'') || f.img || IMG.halfmoon;
+  return (f&& (f.posterUrl||f.img))||IMG.halfmoon;
+}
 
 /* ---------- routing ---------- */
 const PAGES=['home','about','howtobuy','transhippers','collections','dashboard','checkout','account'];
@@ -2560,10 +2575,12 @@ $('#menuBtn').addEventListener('click',()=>{const m=$('#mobileNav');const open=m
 
 /* ---------- product card ---------- */
 function productMedia(f){
+  const first=mediaList(f)[0];
   const poster=imgOf(f);
-  if(!f.videoUrl) return '<img src="'+poster+'" alt="'+esc(f.name)+'" loading="lazy">';
-  return '<img src="'+poster+'" alt="'+esc(f.name)+'" loading="lazy">'+
-    '<video class="prod-video" muted loop playsinline preload="none" poster="'+esc(poster)+'" data-src="'+esc(f.videoUrl)+'"></video>'+
+  const name=displayName(f);
+  if(!first||first.type!=='video'||!first.url) return '<img src="'+(first&&first.url?first.url:poster)+'" alt="'+esc(name)+'" loading="lazy">';
+  return '<img src="'+poster+'" alt="'+esc(name)+'" loading="lazy">'+
+    '<video class="prod-video" muted loop playsinline preload="none" poster="'+esc(poster)+'" data-src="'+esc(first.url)+'"></video>'+
     '<button type="button" class="play-hint" data-play-card="'+esc(f.id)+'">Play video</button>';
 }
 let prodObserver=null;
@@ -2608,15 +2625,16 @@ function bindProductVideos(root){
   });
 }
 function productCard(f){
-  const out=f.stock<=0;
+  const reserved=fishStatus(f)==='Reserved';
   return '<article class="prod" data-id="'+f.id+'">'+
     '<div class="prod-media" data-detail="'+f.id+'">'+productMedia(f)+'<span class="stock">'+stockPill(f)+'</span></div>'+
     '<div class="prod-body">'+
       '<span class="prod-cat">'+esc(f.category)+'</span>'+
-      '<div class="prod-name" data-detail="'+f.id+'">'+esc(f.name)+'</div>'+specRow(f)+
-      '<div class="prod-row ali-price-row"><span class="price ali-price">$2.50 – $7.00</span><span class="ali-moq">Price range · final price by quotation</span></div>'+
+      '<div class="prod-name" data-detail="'+f.id+'">'+esc(displayName(f))+'</div>'+specRow(f)+
+      '<div class="prod-row ali-price-row"><span class="price ali-price">'+esc(priceLabel(f))+'</span><span class="ali-moq">'+(priceLabel(f)==='Price on request'?'Ask in chat for the current price':'Price range · final price by quotation')+'</span></div>'+
       '<div class="prod-actions"><button type="button" class="btn btn-outline btn-sm" data-detail="'+f.id+'">View Details</button>'+
       '<button type="button" class="btn btn-primary btn-sm ali-chat-btn" data-chat="'+f.id+'">'+icon('i-chat','ic ic-sm')+'Chat with Betta Kaii</button></div>'+
+      (reserved?'<button type="button" class="btn btn-outline btn-sm" disabled>Reserved</button>':'')+
     '</div></article>';
 }
 
@@ -2628,9 +2646,9 @@ function renderHome(){
   const extra=[...new Set(L.map(f=>f.category))].filter(c=>!CATEGORIES.some(x=>x.name===c)).map(c=>({name:c,blurb:'Added from the dashboard'}));
   const allCats=cats.concat(extra);
   $('#homeCatCount').textContent=allCats.length+' '+(allCats.length===1?'tail type':'tail types');
-  const cover=c=>{const f=byCat(c.name).find(x=>x.stock>0)||byCat(c.name)[0];return f?imgOf(f):(c.img&&IMG[c.img]?IMG[c.img]:null);};
+  const cover=c=>{const f=byCat(c.name).find(x=>isOrderable(x))||byCat(c.name)[0];return f?imgOf(f):(c.img&&IMG[c.img]?IMG[c.img]:null);};
   $('#homeCats').innerHTML=allCats.map(c=>{
-    const fs=byCat(c.name);const avail=fs.filter(f=>f.stock>0).length;
+    const fs=byCat(c.name);const avail=fs.filter(f=>isOrderable(f)).length;
     const src=cover(c);
     const meta=(c.blurb?esc(c.blurb)+' · ':'')+(fs.length?fs.length+' listed · '+avail+' available':'No fish listed yet');
     return '<button type="button" class="cat-card'+(src?'':' cat-card-empty')+'" data-go="collections" data-cat="'+esc(c.name)+'" aria-label="View '+esc(c.name)+' collection">'+
@@ -2666,7 +2684,7 @@ function renderCollections(){
     return '<button type="button" role="tab" data-pill="'+esc(c)+'" class="'+(colState.cat===c?'active':'')+'" aria-selected="'+(colState.cat===c)+'">'+esc(c)+' <span>'+n+'</span></button>';
   }).join('');
   const q=colState.q.trim().toLowerCase();
-  let items=L.filter(f=>(colState.cat==='All'||f.category===colState.cat)&&(!colState.avail||f.stock>0)&&(colState.sex==='All'||f.sex===colState.sex)&&(colState.size==='All'||f.size===colState.size)&&(!q||[f.name,f.sku,f.category,f.grade,f.description].join(' ').toLowerCase().includes(q)));
+  let items=L.filter(f=>(colState.cat==='All'||f.category===colState.cat)&&(!colState.avail||isOrderable(f))&&(colState.sex==='All'||genderOf(f)===colState.sex)&&(colState.size==='All'||f.size===colState.size)&&(!q||[displayName(f),f.sku,f.category,f.grade,f.description,genderOf(f)].join(' ').toLowerCase().includes(q)));
   const sorters={
     'featured':(a,b)=>(a.order||0)-(b.order||0),
     'price-asc':(a,b)=>a.price-b.price,
@@ -2683,7 +2701,7 @@ function renderCollections(){
     host.innerHTML=cats.map(c=>{
       const g=items.filter(f=>f.category===c);if(!g.length)return '';
       const meta=CATEGORIES.find(x=>x.name===c);
-      return '<section style="margin-bottom:48px" data-group="'+esc(c)+'"><div class="sec-head" style="margin-bottom:18px;align-items:flex-end"><div><h2 style="font-size:1.8rem">'+esc(c)+'</h2>'+(meta?'<p class="muted" style="font-size:.92rem;margin-top:4px">'+esc(meta.blurb)+'</p>':'')+'</div><span class="sku">'+g.length+' listed · '+g.filter(f=>f.stock>0).length+' available</span></div><div class="prod-grid">'+g.map(productCard).join('')+'</div></section>';
+      return '<section style="margin-bottom:48px" data-group="'+esc(c)+'"><div class="sec-head" style="margin-bottom:18px;align-items:flex-end"><div><h2 style="font-size:1.8rem">'+esc(c)+'</h2>'+(meta?'<p class="muted" style="font-size:.92rem;margin-top:4px">'+esc(meta.blurb)+'</p>':'')+'</div><span class="sku">'+g.length+' listed · '+g.filter(f=>isOrderable(f)).length+' available</span></div><div class="prod-grid">'+g.map(productCard).join('')+'</div></section>';
     }).join('');
   }else{
     host.innerHTML='<div class="prod-grid">'+items.map(productCard).join('')+'</div>';
@@ -2698,29 +2716,43 @@ $('#colSex').addEventListener('change',e=>{colState.sex=e.target.value;renderCol
 $('#colSize').addEventListener('change',e=>{colState.size=e.target.value;renderCollections();});
 
 /* ---------- detail modal ---------- */
-let detailQty=1, detailId=null;
+let detailQty=1, detailId=null, detailMediaIndex=0;
 function openDetail(id){
   const f=fishById(id);if(!f)return;
-  detailId=id;detailQty=1;
+  detailId=id;detailQty=1;detailMediaIndex=0;
   const m=$('#detailModal');m.hidden=false;
   renderDetail();
   requestAnimationFrame(()=>m.classList.add('show'));
   lockScroll(true);
   bindProductVideos(m);
 }
+function detailMediaHtml(f){
+  const items=mediaList(f);
+  const item=items[detailMediaIndex]||items[0]||null;
+  const name=displayName(f);
+  let main='<img src="'+imgOf(f)+'" alt="'+esc(name)+'">';
+  if(item&&item.type==='video'&&item.url){
+    main='<video class="prod-video" muted loop playsinline preload="none" poster="'+esc(item.posterUrl||imgOf(f))+'" data-src="'+esc(item.url)+'" controls></video>';
+  }else if(item&&item.url){
+    main='<img src="'+esc(item.url)+'" alt="'+esc(name)+'">';
+  }
+  const thumbs=items.length>1?'<div class="media-thumbs" role="tablist" aria-label="Fish media">'+items.map((m,i)=>'<button type="button" class="'+(i===detailMediaIndex?'active':'')+'" data-media-index="'+i+'" aria-label="Show media '+(i+1)+'">'+(m.type==='video'?'<img src="'+esc(m.posterUrl||imgOf(f))+'" alt="">':'<img src="'+esc(m.url||m.posterUrl)+'" alt="">')+'</button>').join('')+'</div>':'';
+  return '<div class="detail-media-wrap"><div class="detail-media">'+main+'</div>'+thumbs+'</div>';
+}
 function renderDetail(){
-  const f=fishById(detailId);if(!f){closeModal($('#detailModal'));return;}
+  const f=fishById(detailId);if(!f||!isPublicFish(f)){closeModal($('#detailModal'));return;}
   const inCart=(state.cart.find(c=>c.id===f.id)||{}).qty||0;
-  const max=Math.max(0,f.stock-inCart);
-  if(detailQty>max)detailQty=Math.max(1,max);
+  const reserved=fishStatus(f)==='Reserved';
+  const orderable=isOrderable(f);
   $('#detailModal').innerHTML='<div class="modal-card"><button type="button" class="close" data-close-modal aria-label="Close">'+icon('i-x')+'</button>'+
-    '<div class="detail"><div class="detail-media">'+(f.videoUrl?'<video class="prod-video" muted loop playsinline preload="none" poster="'+esc(imgOf(f))+'" data-src="'+esc(f.videoUrl)+'" controls></video>':'<img src="'+imgOf(f)+'" alt="'+esc(f.name)+'">')+'</div>'+
-    '<div class="detail-body"><span class="prod-cat">'+esc(f.category)+'</span><h2 id="detailTitle">'+esc(f.name)+'</h2>'+
-    '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="detail-price ali-price">$2.50 – $7.00</span>'+stockPill(f)+'</div>'+'<p class="ali-moq" style="margin:-4px 0 0">Price range for all bettas. Tell us what you need in the chat and we will send you a quotation.</p>'+
+    '<div class="detail">'+detailMediaHtml(f)+
+    '<div class="detail-body"><span class="prod-cat">'+esc(f.category)+'</span><h2 id="detailTitle">'+esc(displayName(f))+'</h2>'+
+    '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="detail-price ali-price">'+esc(priceLabel(f))+'</span>'+stockPill(f)+'</div>'+'<p class="ali-moq" style="margin:-4px 0 0">'+(priceLabel(f)==='Price on request'?'Price on request. Tell us what you need in the chat.':'Price range for all bettas. Tell us what you need in the chat and we will send you a quotation.')+'</p>'+
     '<p class="muted">'+esc(f.description||'')+'</p>'+
-    '<dl class="specs"><dt>SKU</dt><dd class="mono">'+esc(f.sku)+'</dd><dt>Category</dt><dd>'+esc(f.category)+'</dd><dt>Grade</dt><dd>'+esc(f.grade||'—')+'</dd><dt>Sex</dt><dd>'+esc(f.sex||'—')+'</dd><dt>Age</dt><dd>'+ageLong(f)+'</dd><dt>Size</dt><dd>'+esc(f.size||'—')+'</dd><dt>Available stock</dt><dd class="mono">'+f.stock+(inCart?' <span class="muted" style="font-weight:400">('+inCart+' in cart)</span>':'')+'</dd></dl>'+
+    '<dl class="specs"><dt>SKU</dt><dd class="mono">'+esc(f.sku)+'</dd><dt>Category</dt><dd>'+esc(f.category)+'</dd><dt>Grade</dt><dd>'+esc(f.grade||'—')+'</dd><dt>Gender</dt><dd>'+esc(genderOf(f)||'—')+'</dd><dt>Age</dt><dd>'+ageLong(f)+'</dd><dt>Size</dt><dd>'+esc(f.size||'—')+'</dd><dt>Available stock</dt><dd class="mono">'+(reserved?'Reserved':f.stock)+(inCart?' <span class="muted" style="font-weight:400">('+inCart+' in cart)</span>':'')+'</dd></dl>'+
     '<div class="note-box">'+icon('i-plane','ic ic-sm')+'<span>International orders ship through an Indonesia-side transhipper to your Destination Transhipper. See <a href="#howtobuy" data-go="howtobuy" data-close-modal style="text-decoration:underline">How to Buy</a>.</span></div>'+
     '<div class="detail-actions">'+
+      (reserved||!orderable?'<button type="button" class="btn btn-outline" disabled>'+(reserved?'Reserved':'Unavailable')+'</button>':'')+
       '<button type="button" class="btn btn-primary ali-chat-btn" data-chat="'+f.id+'">'+icon('i-chat','ic ic-sm')+'Chat with Betta Kaii</button>'+
     '</div></div></div></div>';
 }
@@ -2731,23 +2763,25 @@ $('#detailModal').addEventListener('click',e=>{
   if(e.target.id==='detailModal'||e.target.closest('[data-close-modal]')){closeModal($('#detailModal'));return;}
   const q=e.target.closest('[data-dq]');
   if(q){detailQty=Math.max(1,detailQty+Number(q.dataset.dq));renderDetail();}
+  const mediaBtn=e.target.closest('[data-media-index]');
+  if(mediaBtn){detailMediaIndex=Number(mediaBtn.dataset.mediaIndex)||0;renderDetail();bindProductVideos($('#detailModal'));}
 });
 
 /* ---------- cart ---------- */
 function cartLines(){
-  return state.cart.map(c=>{const f=fishById(c.id);return f?{f,qty:Math.min(c.qty,Math.max(f.stock,0))}:null;}).filter(Boolean);
+  return state.cart.map(c=>{const f=fishById(c.id);return f&&isOrderable(f)?{f,qty:Math.min(c.qty,Math.max(f.stock,0))}:null;}).filter(Boolean);
 }
 function reconcileCart(){
-  state.cart=state.cart.filter(c=>{const f=fishById(c.id);return f&&f.active;}).map(c=>{const f=fishById(c.id);return {id:c.id,qty:Math.min(c.qty,f.stock)};}).filter(c=>c.qty>0);
+  state.cart=state.cart.filter(c=>{const f=fishById(c.id);return f&&isOrderable(f);}).map(c=>{const f=fishById(c.id);return {id:c.id,qty:Math.min(c.qty,f.stock)};}).filter(c=>c.qty>0);
 }
 function cartCount(){return state.cart.reduce((s,c)=>s+c.qty,0);}
 function updateCartBadge(){const n=cartCount();const b=$('#cartCount');if(!b)return;b.textContent=n;b.hidden=n===0;}
 function addToCart(id,qty){
-  const f=fishById(id);if(!f||!f.active)return;
+  const f=fishById(id);if(!f||!isOrderable(f)){toast(f&&fishStatus(f)==='Reserved'?'This fish is reserved. Ask in chat if you have a question.':'This fish is not available to order.');return;}
   qty=qty||1;
   const line=state.cart.find(c=>c.id===id);
   const cur=line?line.qty:0;
-  if(cur>=f.stock){toast('Only '+f.stock+' of '+f.name+' available');return;}
+  if(cur>=f.stock){toast('Only '+f.stock+' of '+displayName(f)+' available');return;}
   const add=Math.min(qty,f.stock-cur);
   if(line)line.qty+=add;else state.cart.push({id,qty:add});
   save();updateCartBadge();
@@ -2846,6 +2880,7 @@ $('#cartDrawer').addEventListener('submit',e=>{
   reconcileCart();
   const lines=cartLines();
   if(!lines.length){cartStep='cart';renderCart();return;}
+  if(lines.some(l=>!isOrderable(l.f))){toast('Reserved or unavailable fish cannot be ordered.');return;}
   const items=lines.map(l=>({fishId:l.f.id,name:l.f.name,sku:l.f.sku,price:l.f.price,qty:l.qty,img:imgOf(l.f)}));
   items.forEach(it=>{const f=fishById(it.fishId);f.stock=Math.max(0,f.stock-it.qty);});
   const id='BK-'+(state.nextOrder++);
@@ -4461,6 +4496,11 @@ function renderPayPal(){
   }
 }
 function onPayPalClick(){
+  reconcileCart();
+  if(state.cart.some(c=>{const f=fishById(c.id);return !f||!isOrderable(f);})){
+    toast('Reserved or unavailable fish cannot be paid for.');
+    return;
+  }
   if(!paypalUrlReady(PAYPAL_PAYMENT_URL)){
     toast('PayPal is not connected yet. No payment was taken.');
     return;
@@ -4784,25 +4824,31 @@ async function loadRemoteProducts(){
       'BK-CT-001':'crowntail','BK-DE-002':'dumbo','BK-GH-003':'giant',
       'BK-HM-004':'halfmoon','BK-PK-005':'plakat','BK-WT-006':'wild'
     };
-    storefrontFish=rows.map((r,i)=>{
+    storefrontFish=rows.filter(r=>r&&r.status!=='Sold'&&r.status!=='Hidden').map((r,i)=>{
       const key=r.imgKey||imgKey[r.code]||'';
+      const status=r.status==='Reserved'?'Reserved':'Live';
+      const media=Array.isArray(r.media)?r.media:[];
       return {
         id:r.code||r.id,
         code:r.code||r.sku,
-        name:r.name,
+        name:r.name||'',
         sku:r.sku||r.code,
-        category:r.category||'',
-        price:Number(r.price||0),
-        stock:r.status==='Sold'?0:Number(r.stock||0),
-        status:r.status==='Sold'?'Sold':'Live',
+        category:r.category||r.tailType||'',
+        tailType:r.tailType||r.category||'',
+        price:r.price==null||r.price===''?null:Number(r.price),
+        priceOnRequest:r.price==null||r.price===''||r.priceOnRequest,
+        stock:status==='Reserved'?0:Number(r.stock||0),
+        status,
         grade:r.grade||'',
         description:r.description||'',
         active:true,
         featured:true,
         order:r.sortOrder==null?i:Number(r.sortOrder),
-        sex:r.sex||'Male',
-        age:r.age==null?5:Number(r.age),
-        size:r.size||'M',
+        sex:r.gender||r.sex||'',
+        gender:r.gender||r.sex||'',
+        age:r.age==null||r.age===''?null:Number(r.age),
+        size:r.size||'',
+        media,
         img:(r.posterUrl|| (key&&IMG[key]) || IMG.halfmoon),
         posterUrl:r.posterUrl||'',
         videoUrl:r.videoUrl||''

@@ -214,6 +214,8 @@ function findVideo(dir, fileName, code) {
 function statusOf(row) {
   const raw = String(row.status || '').trim().toLowerCase();
   if (raw === 'sold') return 'Sold';
+  if (raw === 'reserved') return 'Reserved';
+  if (raw === 'hidden') return 'Hidden';
   return 'Live';
 }
 

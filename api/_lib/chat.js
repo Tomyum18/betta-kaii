@@ -848,7 +848,7 @@ async function handle(req, res, action) {
     }
 
     if (action === 'upload-url' || action === 'complete-upload' || action === 'transcode' || action === 'file-url' || action === 'local-upload') {
-      return require('./chat-uploads').handleUploadAction(req, res, action);
+      return await require('./chat-uploads').handleUploadAction(req, res, action);
     }
 
     send(res, 404, { error: 'Unknown chat action.' });
