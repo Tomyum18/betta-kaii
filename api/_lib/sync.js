@@ -493,12 +493,12 @@ async function handle(req, res, action) {
   try {
     rateLimit(req);
     requireSyncAuth(req);
-    if (action === 'upload-url' && req.method === 'POST') return handleUploadUrl(req, res);
-    if (action === 'upsert' && req.method === 'POST') return handleUpsert(req, res);
-    if (action === 'status' && req.method === 'POST') return handleStatus(req, res);
-    if (action === 'remove-media' && req.method === 'POST') return handleRemoveMedia(req, res);
-    if (action === 'products' && req.method === 'GET') return handleList(req, res);
-    if (action === 'local-upload' && (req.method === 'PUT' || req.method === 'POST')) return handleLocalUpload(req, res);
+    if (action === 'upload-url' && req.method === 'POST') return await handleUploadUrl(req, res);
+    if (action === 'upsert' && req.method === 'POST') return await handleUpsert(req, res);
+    if (action === 'status' && req.method === 'POST') return await handleStatus(req, res);
+    if (action === 'remove-media' && req.method === 'POST') return await handleRemoveMedia(req, res);
+    if (action === 'products' && req.method === 'GET') return await handleList(req, res);
+    if (action === 'local-upload' && (req.method === 'PUT' || req.method === 'POST')) return await handleLocalUpload(req, res);
     return send(res, 405, { error: 'Method not allowed' });
   } catch (err) {
     send(res, err.status || 500, { error: err.message || 'Sync request failed.' });

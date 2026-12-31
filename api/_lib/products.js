@@ -124,24 +124,28 @@ function mediaFromRow(row) {
   return [];
 }
 
-function publicMedia(items) {
-  return items.map((item) => ({
-    type: item.type,
-    path: item.path,
-    poster: item.poster || '',
-    sourceFileId: item.sourceFileId || '',
-    url: publicMediaUrl(item.path),
-    posterUrl: publicMediaUrl(item.poster || (item.type === 'photo' ? item.path : ''))
-  }));
+function publicMedia(items, includeInternal) {
+  return items.map((item) => {
+    const out = {
+      type: item.type,
+      path: item.path,
+      poster: item.poster || '',
+      url: publicMediaUrl(item.path),
+      posterUrl: publicMediaUrl(item.poster || (item.type === 'photo' ? item.path : ''))
+    };
+    if (includeInternal) out.sourceFileId = item.sourceFileId || '';
+    return out;
+  });
 }
 
 function firstMedia(items) {
   return items[0] || null;
 }
 
-function displayProduct(row) {
+function displayProduct(row, options) {
+  const opts = options || {};
   const status = normalizeStatus(row.status) || 'Live';
-  const media = publicMedia(mediaFromRow(row));
+  const media = publicMedia(mediaFromRow(row), !!opts.internal);
   const first = firstMedia(media);
   const video = media.find((item) => item.type === 'video') || null;
   const posterUrl = (first && (first.posterUrl || (first.type === 'photo' ? first.url : ''))) || publicMediaUrl(row.poster_path);
@@ -175,7 +179,6 @@ function displayProduct(row) {
     posterUrl,
     videoPath: (video && video.path) || row.video_path || '',
     posterPath: (first && (first.poster || first.path)) || row.poster_path || '',
-    importedDriveIds: parseMedia(row.imported_drive_ids || row.importedDriveIds),
     sortOrder: Number(row.sort_order || row.sortOrder || 0),
     active: isPublicStatus(status),
     featured: true,
@@ -185,9 +188,10 @@ function displayProduct(row) {
 }
 
 function adminProduct(row) {
-  const item = displayProduct(row);
+  const item = displayProduct(row, { internal: true });
   item.active = true;
   return Object.assign(item, {
+    importedDriveIds: parseMedia(row.imported_drive_ids || row.importedDriveIds),
     notes: row.notes || row.description || '',
     createdAt: row.created_at || null,
     updatedAt: row.updated_at || null
