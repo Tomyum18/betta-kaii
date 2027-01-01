@@ -2368,6 +2368,21 @@ window.BETTA_KAII_CONNECT = {
 <script>
 (function(){
 'use strict';
+const AUTH_CALLBACK_KEY='bettaKaii.alibaba.authCallback.v1';
+function readStoredAuthCallback(){
+  try{
+    const raw=JSON.parse(sessionStorage.getItem(AUTH_CALLBACK_KEY)||'null');
+    if(raw&&raw.callback&&!raw.done)return raw.callback;
+  }catch(e){}
+  return null;
+}
+function writeStoredAuthCallback(callback){
+  try{sessionStorage.setItem(AUTH_CALLBACK_KEY,JSON.stringify({callback:callback,done:false}));}catch(e){}
+}
+function clearStoredAuthCallback(){
+  try{sessionStorage.removeItem(AUTH_CALLBACK_KEY);}catch(e){}
+  window.__BK_AUTH_CALLBACK=null;
+}
 function captureAndStripAuthCallback(){
   if(window.__BK_AUTH_CALLBACK)return window.__BK_AUTH_CALLBACK;
   const search=new URLSearchParams(location.search);
@@ -2383,8 +2398,13 @@ function captureAndStripAuthCallback(){
       if(hash.has(k)){captured.hash[k]=hash.get(k);found=true;}
     });
   }
-  if(!found)return null;
+  if(!found){
+    const stored=readStoredAuthCallback();
+    if(stored)window.__BK_AUTH_CALLBACK=stored;
+    return stored;
+  }
   window.__BK_AUTH_CALLBACK=captured;
+  writeStoredAuthCallback(captured);
   const q=search.toString();
   history.replaceState(null,'',location.pathname+(q?'?'+q:'')+(hash?'':location.hash));
   return captured;
@@ -3602,7 +3622,18 @@ let sbSession=loadSbSession();
 let pendingConfirmEmail='';
 try{pendingConfirmEmail=localStorage.getItem(PENDING_EMAIL_KEY)||'';}catch(e){}
 let authNotice='';
-try{authNotice=sessionStorage.getItem(AUTH_NOTICE_KEY)||'';sessionStorage.removeItem(AUTH_NOTICE_KEY);}catch(e){}
+let authNoticeKind='ok';
+try{
+  const storedNotice=sessionStorage.getItem(AUTH_NOTICE_KEY)||'';
+  sessionStorage.removeItem(AUTH_NOTICE_KEY);
+  if(storedNotice){
+    try{
+      const parsed=JSON.parse(storedNotice);
+      if(parsed&&parsed.msg){authNotice=parsed.msg;authNoticeKind=parsed.kind==='err'?'err':'ok';}
+      else authNotice=storedNotice;
+    }catch(e){authNotice=storedNotice;}
+  }
+}catch(e){}
 let resendWaitUntil=0;
 
 function loadSbSession(){
@@ -3617,9 +3648,13 @@ function setPendingEmail(email){
   pendingConfirmEmail=normEmail(email);
   try{if(pendingConfirmEmail)localStorage.setItem(PENDING_EMAIL_KEY,pendingConfirmEmail);else localStorage.removeItem(PENDING_EMAIL_KEY);}catch(e){}
 }
-function setAuthNotice(msg){
+function setAuthNotice(msg,kind){
   authNotice=msg||'';
-  try{if(authNotice)sessionStorage.setItem(AUTH_NOTICE_KEY,authNotice);else sessionStorage.removeItem(AUTH_NOTICE_KEY);}catch(e){}
+  authNoticeKind=kind==='err'?'err':'ok';
+  try{
+    if(authNotice)sessionStorage.setItem(AUTH_NOTICE_KEY,JSON.stringify({msg:authNotice,kind:authNoticeKind}));
+    else sessionStorage.removeItem(AUTH_NOTICE_KEY);
+  }catch(e){}
 }
 function storefrontAuthUrl(flow){
   let path=location.pathname||'/';
@@ -3759,7 +3794,10 @@ async function exchangeAuthCode(code,flow){
       const body=await sbAuth('/token?grant_type=pkce',{body:{auth_code:code,code_verifier:verifier}});
       clearPkce(order[i]);
       return {session:sessionFromAuthBody(body),flow:order[i]};
-    }catch(e){lastErr=e;}
+    }catch(e){
+      if(!e||!e.info||!e.info.status)throw e;
+      lastErr=e;
+    }
   }
   const err=new Error(INVALID_LINK_MSG);
   err.info=(lastErr&&lastErr.info)||{status:400,code:'invalid_link',msg:''};
@@ -3777,25 +3815,31 @@ function cleanAuthUrl(nextHash){
   ['code','flow','type','error','error_code','error_description','token_hash','token'].forEach(k=>cleanSearch.delete(k));
   const q=cleanSearch.toString();
   history.replaceState(null,'',location.pathname+(q?'?'+q:'')+(nextHash||''));
-  try{delete window.__BK_AUTH_CALLBACK;}catch(e){window.__BK_AUTH_CALLBACK=null;}
+}
+function authExchangeDefinitive(err){
+  const status=err&&err.info&&err.info.status;
+  return !!(status&&status>=400&&status<500);
 }
 async function consumeAuthRedirect(){
+  if(window.__BK_AUTH_EXCHANGING)return null;
   const errCode=authParam('error_code')||authParam('error');
-  const errDesc=authParam('error_description')||'';
   if(errCode){
+    clearStoredAuthCallback();
     cleanAuthUrl('#signin');
-    setAuthNotice(INVALID_LINK_MSG);
+    setAuthNotice(INVALID_LINK_MSG,'err');
     return {view:'signin'};
   }
   const code=authParam('code');
   const flow=authParam('flow')||(authParam('type')==='recovery'?'recovery':'');
   if(code){
+    window.__BK_AUTH_EXCHANGING=true;
     try{
       const exchanged=await exchangeAuthCode(code,flow);
       const session=exchanged&&exchanged.session;
       if(session){
         saveSbSession(session);
         setPendingEmail('');
+        clearStoredAuthCallback();
         const recovery=flow==='recovery'||(exchanged&&exchanged.flow==='recovery');
         cleanAuthUrl(recovery?'#reset':'#account');
         if(recovery)return {view:'reset'};
@@ -3803,15 +3847,30 @@ async function consumeAuthRedirect(){
         setAuthNotice('Your email is confirmed. You are signed in.');
         return {view:'account',signedIn:true};
       }
-    }catch(e){
+      clearStoredAuthCallback();
       cleanAuthUrl('#signin');
-      setAuthNotice(INVALID_LINK_MSG);
+      setAuthNotice(INVALID_LINK_MSG,'err');
+      return {view:'signin'};
+    }catch(e){
+      if(!authExchangeDefinitive(e)){
+        window.__BK_AUTH_EXCHANGING=false;
+        return null;
+      }
+      clearStoredAuthCallback();
+      cleanAuthUrl('#signin');
+      setAuthNotice(INVALID_LINK_MSG,'err');
       return {view:'signin'};
     }
   }
   const access=authParam('access_token');
   if(access){
-    const userBody=await fetch(sbConfig.url+'/auth/v1/user',{headers:{apikey:sbConfig.anonKey,Authorization:'Bearer '+access}}).then(r=>r.ok?r.json():null).catch(()=>null);
+    window.__BK_AUTH_EXCHANGING=true;
+    const userRes=await fetch(sbConfig.url+'/auth/v1/user',{headers:{apikey:sbConfig.anonKey,Authorization:'Bearer '+access}}).catch(()=>null);
+    if(!userRes||userRes.status>=500){
+      window.__BK_AUTH_EXCHANGING=false;
+      return null;
+    }
+    const userBody=userRes.ok?await userRes.json().catch(()=>null):null;
     const session=sessionFromAuthBody({
       access_token:access,
       refresh_token:authParam('refresh_token')||'',
@@ -3819,6 +3878,7 @@ async function consumeAuthRedirect(){
       user:userBody
     });
     const recovery=flow==='recovery'||authParam('type')==='recovery';
+    clearStoredAuthCallback();
     cleanAuthUrl(recovery?'#reset':'#account');
     if(session){
       saveSbSession(session);
@@ -3975,7 +4035,11 @@ function renderAccount(view){
   if(acctView==='reset'){root.innerHTML=resetHtml();return;}
   root.innerHTML=authHtml(acctView==='signup'?'signup':'signin');
   mountGoogleButtons(root);
-  if(authNotice){showAuthOk(authNotice);authNotice='';}
+  if(authNotice){
+    if(authNoticeKind==='err')showAuthErr(authNotice);
+    else showAuthOk(authNotice);
+    authNotice='';
+  }
 }
 function noticeHtml(){
   return '<div class="auth-err" id="authErr" role="alert" hidden></div><div class="auth-ok" id="authOk" role="status" hidden></div>';

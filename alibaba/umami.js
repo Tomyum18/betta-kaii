@@ -3,6 +3,21 @@
    While this placeholder is unset, the tracking script is not loaded. */
 (function () {
   var UMAMI_WEBSITE_ID = 'UMAMI_WEBSITE_ID';
+  var AUTH_CALLBACK_KEY = 'bettaKaii.alibaba.authCallback.v1';
+
+  function readStoredCallback() {
+    try {
+      var raw = JSON.parse(sessionStorage.getItem(AUTH_CALLBACK_KEY) || 'null');
+      if (raw && raw.callback && !raw.done) return raw.callback;
+    } catch (e) {}
+    return null;
+  }
+
+  function writeStoredCallback(callback) {
+    try {
+      sessionStorage.setItem(AUTH_CALLBACK_KEY, JSON.stringify({ callback: callback, done: false }));
+    } catch (e) {}
+  }
 
   function captureAndStripAuthCallback() {
     if (window.__BK_AUTH_CALLBACK) return window.__BK_AUTH_CALLBACK;
@@ -28,8 +43,13 @@
         }
       });
     }
-    if (!found) return null;
+    if (!found) {
+      var stored = readStoredCallback();
+      if (stored) window.__BK_AUTH_CALLBACK = stored;
+      return stored;
+    }
     window.__BK_AUTH_CALLBACK = captured;
+    writeStoredCallback(captured);
     var query = search.toString();
     var nextHash = hash ? '' : location.hash;
     history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + nextHash);
