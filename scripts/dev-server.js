@@ -7,6 +7,7 @@ const { URL } = require('url');
 const chat = require('../api/_lib/chat');
 const products = require('../api/_lib/products');
 const sync = require('../api/_lib/sync');
+const config = require('../api/config');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -75,6 +76,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/products' || url.pathname === '/api/products/') {
     req.query = Object.fromEntries(url.searchParams.entries());
     return products.handle(req, res);
+  }
+  if (url.pathname === '/api/config' || url.pathname === '/api/config/') {
+    return config(req, res);
   }
   if (url.pathname.startsWith('/api/sync/')) {
     const action = url.pathname.slice('/api/sync/'.length).replace(/\/$/, '');

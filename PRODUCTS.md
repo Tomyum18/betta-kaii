@@ -49,6 +49,8 @@ In the SQL editor, run these files in order:
 
 The Vercel project already has `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `DASHBOARD_PASSWORD`. Add **`SYNC_TOKEN`**: a long random secret used only by the scheduled job. If `SYNC_TOKEN` is unset, every `/api/sync/*` route returns 503. The service role key is never sent to the job or the browser.
 
+Buyer email accounts and Umami analytics are described in `ACCOUNTS.md`. Add **`SUPABASE_ANON_KEY`** on Vercel so `/api/config` can give the storefront the public anon key. Put the Umami website ID in `alibaba/umami.js`. No extra SQL is required for accounts.
+
 ## Older CSV import
 
 The previous CSV import remains available:
