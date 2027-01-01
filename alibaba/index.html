@@ -1692,6 +1692,10 @@ tr.out td{background:#FFF6F5}
 .auth-switch a{color:var(--mag);font-weight:600}
 .auth-err{background:var(--red-t);color:var(--red);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:14px}
 .auth-err[hidden]{display:none}
+.auth-ok{background:var(--teal-t);color:var(--teal-d);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:14px}
+.auth-ok[hidden]{display:none}
+.auth-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.auth-actions .btn{width:100%}
 .auth-local{font-size:.78rem;color:var(--muted);margin-top:14px;text-align:center}
 .pw-toggle{align-self:flex-start;border:0;background:none;color:var(--teal-d);font-size:.8rem;font-weight:600;padding:0;text-decoration:underline}
 .acct-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
@@ -1844,6 +1848,7 @@ tr.out td{background:#FFF6F5}
 @media (max-width:600px){.ali-steps{grid-template-columns:1fr}.chat-fab{right:12px;bottom:12px;padding:13px;width:50px;height:50px;justify-content:center}.chat-fab span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.chat-fab .ic{width:24px;height:24px}.chat-panel{right:8px;left:8px;bottom:8px;width:auto;max-height:calc(100vh - 16px)}.prod-actions{flex-wrap:wrap}.prod-actions .btn{flex:1 1 100%}.paypal-box{padding:18px 16px}.paypal-box .btn,.paypal-slot .btn{width:100%}.chat-actions .btn{flex:1 1 100%}.chat-form{max-height:none;overflow:visible}.chat-panel{overflow:auto}.chat-form textarea{min-height:52px}.chat-log{max-height:28vh}}
 
 </style>
+<script src="umami.js" defer></script>
 </head>
 <body>
 
@@ -2303,11 +2308,25 @@ tr.out td{background:#FFF6F5}
   PAYPAL_PAYMENT_URL
     Leave empty. PayPal is not connected by the built-in chat.
     The PayPal button stays on How to Buy and does not take a payment.
+
+  SUPABASE_URL
+    Public project URL. Not a secret.
+
+  SUPABASE_ANON_KEY
+    Optional public anon / publishable key. Safe to paste here.
+    Leave empty on Vercel: the page then reads /api/config, which
+    uses the SUPABASE_ANON_KEY environment variable.
+    GitHub Pages has no /api/config. Either paste the anon key here
+    or set CHAT_API_BASE to the Vercel origin so this page can read
+    https://betta-kaii.vercel.app/api/config.
+    Never paste the service role key.
 -->
 <script>
 window.BETTA_KAII_CONNECT = {
   CHAT_API_BASE: '',
-  PAYPAL_PAYMENT_URL: ''
+  PAYPAL_PAYMENT_URL: '',
+  SUPABASE_URL: 'https://lrbsplkulgjveozzsarp.supabase.co',
+  SUPABASE_ANON_KEY: ''
 };
 </script>
 
@@ -2349,6 +2368,48 @@ window.BETTA_KAII_CONNECT = {
 <script>
 (function(){
 'use strict';
+const AUTH_CALLBACK_KEY='bettaKaii.alibaba.authCallback.v1';
+function readStoredAuthCallback(){
+  try{
+    const raw=JSON.parse(sessionStorage.getItem(AUTH_CALLBACK_KEY)||'null');
+    if(raw&&raw.callback&&!raw.done)return raw.callback;
+  }catch(e){}
+  return null;
+}
+function writeStoredAuthCallback(callback){
+  try{sessionStorage.setItem(AUTH_CALLBACK_KEY,JSON.stringify({callback:callback,done:false}));}catch(e){}
+}
+function clearStoredAuthCallback(){
+  try{sessionStorage.removeItem(AUTH_CALLBACK_KEY);}catch(e){}
+  window.__BK_AUTH_CALLBACK=null;
+}
+function captureAndStripAuthCallback(){
+  if(window.__BK_AUTH_CALLBACK)return window.__BK_AUTH_CALLBACK;
+  const search=new URLSearchParams(location.search);
+  const hashRaw=String(location.hash||'').replace(/^#/,'');
+  const hashLooksAuth=/(?:^|&)(access_token|refresh_token|error|error_code|token_hash|type)=/.test(hashRaw);
+  const hash=hashLooksAuth?new URLSearchParams(hashRaw):null;
+  const keys=['code','flow','type','error','error_code','error_description','token_hash','token'];
+  const captured={search:{},hash:{}};
+  let found=false;
+  keys.forEach(k=>{if(search.has(k)){captured.search[k]=search.get(k);search.delete(k);found=true;}});
+  if(hash){
+    ['access_token','refresh_token','expires_in','expires_at','token_type','type','error','error_code','error_description','token_hash'].forEach(k=>{
+      if(hash.has(k)){captured.hash[k]=hash.get(k);found=true;}
+    });
+  }
+  if(!found){
+    const stored=readStoredAuthCallback();
+    if(stored)window.__BK_AUTH_CALLBACK=stored;
+    return stored;
+  }
+  window.__BK_AUTH_CALLBACK=captured;
+  writeStoredAuthCallback(captured);
+  const q=search.toString();
+  history.replaceState(null,'',location.pathname+(q?'?'+q:'')+(hash?'':location.hash));
+  return captured;
+}
+captureAndStripAuthCallback();
 const KEY='bettaKaii.alibaba.v1';
 const IMG=window.__BK_IMG;
 const $=(s,r=document)=>r.querySelector(s);
@@ -2530,6 +2591,9 @@ function parseHash(){
   if(h==='checkout') return {page:'checkout'};
   if(h==='signin'||h==='sign-in') return {page:'account',view:'signin'};
   if(h==='signup'||h==='sign-up') return {page:'account',view:'signup'};
+  if(h==='confirm'||h==='check-email') return {page:'account',view:'confirm'};
+  if(h==='forgot'||h==='forgot-password') return {page:'account',view:'forgot'};
+  if(h==='reset'||h==='reset-password') return {page:'account',view:'reset'};
   if(h==='account') return {page:'account',view:'account'};
   if(h.startsWith('collections')){
     const q=h.split('?')[1]||'';const p=new URLSearchParams(q);let c=p.get('cat');if(c&&OLD_CATEGORIES[c])c=OLD_CATEGORIES[c];
@@ -2556,7 +2620,7 @@ function applyRoute(){
   if(route.page==='home') renderHome();
   if(route.page==='dashboard'){if(typeof closeChat==='function')closeChat();renderDashboard();}
   if(route.page==='transhippers') renderTranshippers();
-  if(route.page==='checkout') renderCheckout();
+  if(route.page==='checkout'){renderCheckout();if(typeof bkTrack==='function')bkTrack('checkout_started');}
   if(route.page==='account') renderAccount(route.view);
   renderAccountNav();
   const titles={home:'Betta Kaii · Indonesian Bettas, USD $2.50–$7.00 by Quotation',about:'About Us · Betta Kaii',howtobuy:'How to Buy · Betta Kaii',transhippers:'Transhippers · Betta Kaii',collections:'Collections · Betta Kaii',dashboard:'Internal Dashboard · Betta Kaii',checkout:'Checkout · Betta Kaii',account:'My Account · Betta Kaii'};
@@ -2785,6 +2849,7 @@ function addToCart(id,qty){
   const add=Math.min(qty,f.stock-cur);
   if(line)line.qty+=add;else state.cart.push({id,qty:add});
   save();updateCartBadge();
+  if(typeof bkTrack==='function')bkTrack('add_to_cart',{sku:f.sku||''});
   toast(f.name+' added to cart');
   if(!$('#detailModal').hidden)renderDetail();
   if(!$('#cartDrawer').hidden)renderCart();
@@ -3448,16 +3513,30 @@ function renderAll(){
   renderAccountNav();
 }
 /* ================= customer accounts + checkout page (Dec 22, 2026) ================= */
-// Accounts live only in this browser (localStorage). Passwords are stored as salted SHA-256 hashes, never as plain text.
+// Email/password accounts use Supabase Auth and must confirm email before sign-in.
+// Saved checkout details and transhippers stay in this browser, keyed to the signed-in user.
+// Google sign-in stays local in this browser, as before.
 const ACCT_KEY='bettaKaii.alibaba.accounts.v1';
 const SESSION_KEY='bettaKaii.alibaba.session.v1';
+const SB_SESSION_KEY='bettaKaii.alibaba.sb.session.v1';
+const SB_PKCE_KEY='bettaKaii.alibaba.sb.pkce.v2';
+const PENDING_EMAIL_KEY='bettaKaii.alibaba.pendingEmail.v1';
+const AUTH_NOTICE_KEY='bettaKaii.alibaba.authNotice.v1';
 // Google sign-in: paste the Google Cloud OAuth 2.0 Web client ID here (authorized JavaScript origin: https://tomyum18.github.io).
 // While it is empty, the "Continue with Google" button is shown disabled and email/password sign-in still works.
 const GOOGLE_CLIENT_ID='';
+const DEFAULT_SUPABASE_URL='https://lrbsplkulgjveozzsarp.supabase.co';
 
 function loadAccounts(){
-  try{const a=JSON.parse(localStorage.getItem(ACCT_KEY)||'null');if(a&&Array.isArray(a.users)){a.users=a.users.filter(u=>u&&typeof u==='object'&&u.id);return a;}}catch(e){}
-  return {users:[]};
+  try{
+    const a=JSON.parse(localStorage.getItem(ACCT_KEY)||'null');
+    if(a&&typeof a==='object'){
+      a.users=Array.isArray(a.users)?a.users.filter(u=>u&&typeof u==='object'&&u.id):[];
+      a.profiles=a.profiles&&typeof a.profiles==='object'?a.profiles:{};
+      return a;
+    }
+  }catch(e){}
+  return {users:[],profiles:{}};
 }
 let accounts=loadAccounts();
 function saveAccounts(){try{localStorage.setItem(ACCT_KEY,JSON.stringify(accounts));return true;}catch(e){toast('Could not save your account: browser storage is full.');return false;}}
@@ -3468,10 +3547,16 @@ function normUser(u){
   u.transhippers=u.transhippers.filter(t=>t&&typeof t==='object'&&t.id);
   return u;
 }
-function currentUser(){
+function googleSessionUser(){
   let id=null;try{id=localStorage.getItem(SESSION_KEY);}catch(e){}
   if(!id)return null;
-  return normUser(accounts.users.find(u=>u.id===id)||null);
+  const u=accounts.users.find(x=>x.id===id);
+  if(!u||!u.googleSub)return null;
+  return normUser(u);
+}
+function currentUser(){
+  if(sbSession&&sbSession.user&&sbSession.user.id)return profileForSbUser(sbSession.user);
+  return googleSessionUser();
 }
 function setSession(id){try{if(id)localStorage.setItem(SESSION_KEY,id);else localStorage.removeItem(SESSION_KEY);}catch(e){}}
 const normEmail=e=>String(e||'').trim().toLowerCase();
@@ -3484,6 +3569,346 @@ async function hashPassword(password,salt){
   return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+password)));
 }
 function newSalt(){const a=new Uint8Array(16);crypto.getRandomValues(a);return hex(a);}
+
+function dropUnverifiedLocalSession(){
+  let id=null;try{id=localStorage.getItem(SESSION_KEY);}catch(e){}
+  if(!id)return;
+  const u=accounts.users.find(x=>x.id===id);
+  if(!u||!u.googleSub)setSession(null);
+}
+dropUnverifiedLocalSession();
+
+function legacyAccountByEmail(email){
+  const u=findUserByEmail(email);
+  if(!u||u.googleSub)return u||null;
+  return u;
+}
+function profileForSbUser(user){
+  accounts=loadAccounts();
+  const id=user.id;
+  let p=accounts.profiles[id];
+  const email=normEmail(user.email||'');
+  const metaName=String((user.user_metadata&& (user.user_metadata.full_name||user.user_metadata.name))||'').trim();
+  if(!p){
+    const legacy=legacyAccountByEmail(email);
+    if(legacy){
+      p=normUser({
+        id,email,name:legacy.profile&&legacy.profile.name||legacy.name||metaName,
+        createdAt:legacy.createdAt||new Date().toISOString(),
+        profile:Object.assign({},legacy.profile||{},{email}),
+        transhippers:Array.isArray(legacy.transhippers)?legacy.transhippers.slice():[],
+        migratedFrom:legacy.id
+      });
+    }else{
+      p=normUser({id,email,name:metaName,createdAt:new Date().toISOString(),profile:{name:metaName,email},transhippers:[]});
+    }
+    accounts.profiles[id]=p;
+    saveAccounts();
+  }else{
+    p=normUser(p);
+    p.email=email||p.email;
+    p.profile.email=p.email;
+    if(!p.profile.name&&metaName)p.profile.name=metaName;
+    accounts.profiles[id]=p;
+  }
+  p.supabase=true;
+  p.hash=true;
+  return p;
+}
+
+/* ---------- Supabase Auth (email + password) ---------- */
+let sbConfig={url:String((window.BETTA_KAII_CONNECT||{}).SUPABASE_URL||DEFAULT_SUPABASE_URL).replace(/\/$/,''),anonKey:String((window.BETTA_KAII_CONNECT||{}).SUPABASE_ANON_KEY||'').trim()};
+let sbSession=loadSbSession();
+let pendingConfirmEmail='';
+try{pendingConfirmEmail=localStorage.getItem(PENDING_EMAIL_KEY)||'';}catch(e){}
+let authNotice='';
+let authNoticeKind='ok';
+try{
+  const storedNotice=sessionStorage.getItem(AUTH_NOTICE_KEY)||'';
+  sessionStorage.removeItem(AUTH_NOTICE_KEY);
+  if(storedNotice){
+    try{
+      const parsed=JSON.parse(storedNotice);
+      if(parsed&&parsed.msg){authNotice=parsed.msg;authNoticeKind=parsed.kind==='err'?'err':'ok';}
+      else authNotice=storedNotice;
+    }catch(e){authNotice=storedNotice;}
+  }
+}catch(e){}
+let resendWaitUntil=0;
+
+function loadSbSession(){
+  try{const s=JSON.parse(localStorage.getItem(SB_SESSION_KEY)||'null');if(s&&s.access_token&&s.user&&s.user.id)return s;}catch(e){}
+  return null;
+}
+function saveSbSession(s){
+  sbSession=s||null;
+  try{if(s)localStorage.setItem(SB_SESSION_KEY,JSON.stringify(s));else localStorage.removeItem(SB_SESSION_KEY);}catch(e){}
+}
+function setPendingEmail(email){
+  pendingConfirmEmail=normEmail(email);
+  try{if(pendingConfirmEmail)localStorage.setItem(PENDING_EMAIL_KEY,pendingConfirmEmail);else localStorage.removeItem(PENDING_EMAIL_KEY);}catch(e){}
+}
+function setAuthNotice(msg,kind){
+  authNotice=msg||'';
+  authNoticeKind=kind==='err'?'err':'ok';
+  try{
+    if(authNotice)sessionStorage.setItem(AUTH_NOTICE_KEY,JSON.stringify({msg:authNotice,kind:authNoticeKind}));
+    else sessionStorage.removeItem(AUTH_NOTICE_KEY);
+  }catch(e){}
+}
+function storefrontAuthUrl(flow){
+  let path=location.pathname||'/';
+  if(/index\.html$/i.test(path))path=path.replace(/index\.html$/i,'');
+  if(!path.endsWith('/'))path+='/';
+  const base=location.origin+path;
+  return flow==='recovery'?base+'?flow=recovery':base;
+}
+function authApiBase(){
+  const connect=window.BETTA_KAII_CONNECT||{};
+  const chatBase=String(connect.CHAT_API_BASE||'').trim().replace(/\/$/,'');
+  if(chatBase)return chatBase;
+  if(/github\.io$/i.test(location.hostname))return 'https://betta-kaii.vercel.app';
+  return '';
+}
+async function loadSbConfig(){
+  if(sbConfig.anonKey)return sbConfig;
+  const ctrl=typeof AbortController==='function'?new AbortController():null;
+  const timer=setTimeout(()=>{try{if(ctrl)ctrl.abort();}catch(e){}},4000);
+  try{
+    const res=await fetch(authApiBase()+'/api/config',ctrl?{signal:ctrl.signal}:undefined);
+    if(res.ok){
+      const data=await res.json();
+      if(data&&data.supabaseUrl)sbConfig.url=String(data.supabaseUrl).replace(/\/$/,'');
+      if(data&&data.supabaseAnonKey)sbConfig.anonKey=String(data.supabaseAnonKey).trim();
+    }
+  }catch(e){}
+  clearTimeout(timer);
+  return sbConfig;
+}
+function sbReady(){return !!(sbConfig.url&&sbConfig.anonKey);}
+function b64url(buf){
+  const bytes=buf instanceof ArrayBuffer?new Uint8Array(buf):buf;
+  let s='';bytes.forEach(b=>{s+=String.fromCharCode(b);});
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function readPkceStore(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(SB_PKCE_KEY)||'null');
+    if(raw&&typeof raw==='object')return {signup:String(raw.signup||''),recovery:String(raw.recovery||'')};
+  }catch(e){}
+  try{
+    const legacy=localStorage.getItem('bettaKaii.alibaba.sb.pkce.v1')||'';
+    if(legacy)return {signup:legacy,recovery:''};
+  }catch(e){}
+  return {signup:'',recovery:''};
+}
+function savePkceStore(store){
+  try{localStorage.setItem(SB_PKCE_KEY,JSON.stringify({signup:store.signup||'',recovery:store.recovery||''}));}catch(e){}
+}
+async function challengeFor(verifier){
+  return b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+}
+async function makePkce(flow,reuse){
+  flow=flow==='recovery'?'recovery':'signup';
+  const store=readPkceStore();
+  if(reuse&&store[flow]){
+    return {verifier:store[flow],challenge:await challengeFor(store[flow])};
+  }
+  const raw=new Uint8Array(32);crypto.getRandomValues(raw);
+  const verifier=b64url(raw);
+  store[flow]=verifier;
+  savePkceStore(store);
+  return {verifier,challenge:await challengeFor(verifier)};
+}
+function readPkce(flow){
+  const store=readPkceStore();
+  return flow==='recovery'?store.recovery:store.signup;
+}
+function clearPkce(flow){
+  const store=readPkceStore();
+  if(flow==='recovery')store.recovery='';
+  else if(flow==='signup')store.signup='';
+  else{store.signup='';store.recovery='';}
+  savePkceStore(store);
+  try{localStorage.removeItem('bettaKaii.alibaba.sb.pkce.v1');}catch(e){}
+}
+function sbErrorInfo(status,body){
+  const code=String((body&& (body.error_code||body.code||body.error))||'').toLowerCase();
+  const msg=String((body&& (body.msg||body.error_description||body.message||body.error))||'');
+  return {status,code,msg};
+}
+function friendlyAuthError(info,fallback){
+  const code=info.code,msg=info.msg.toLowerCase();
+  if(info.status===429||/rate.?limit|over_email_send_rate_limit|over_request_rate_limit|too many/.test(code+' '+msg)){
+    return 'Please wait a few minutes before requesting another email. Confirmation emails are limited to a few per hour.';
+  }
+  if(code==='email_not_confirmed'||/email not confirmed/.test(msg))return 'Please confirm your email before signing in. Check your inbox for the confirmation link.';
+  if(code==='invalid_credentials'||/invalid login/.test(msg))return 'The email or password is not correct.';
+  if(code==='user_already_exists'||/already registered|already exists/.test(msg))return 'An account with this email already exists. Please sign in, or resend the confirmation email if you have not confirmed yet.';
+  if(/password/.test(msg)&&/least|short|weak/.test(msg))return 'Please use at least 8 characters.';
+  return fallback||'Something went wrong. Please try again.';
+}
+async function sbAuth(path,opts){
+  opts=opts||{};
+  if(!sbReady())throw Object.assign(new Error('Email accounts are not configured yet.'),{info:{status:0,code:'not_configured',msg:''}});
+  const headers={apikey:sbConfig.anonKey,Authorization:'Bearer '+(opts.token||sbConfig.anonKey),'Content-Type':'application/json'};
+  const res=await fetch(sbConfig.url+'/auth/v1'+path,{method:opts.method||'POST',headers,body:opts.body?JSON.stringify(opts.body):undefined});
+  let body=null;try{body=await res.json();}catch(e){body=null;}
+  if(!res.ok){
+    const info=sbErrorInfo(res.status,body||{});
+    const err=new Error(friendlyAuthError(info));
+    err.info=info;err.body=body;
+    throw err;
+  }
+  return body||{};
+}
+function sessionFromAuthBody(body){
+  if(!body||!body.access_token||!body.user)return null;
+  const expires=Number(body.expires_at||0)|| (Math.floor(Date.now()/1000)+Number(body.expires_in||3600));
+  return {access_token:body.access_token,refresh_token:body.refresh_token||'',expires_at:expires,user:body.user};
+}
+async function refreshSbSession(){
+  if(!sbSession||!sbSession.refresh_token||!sbReady())return sbSession;
+  if(sbSession.expires_at&&sbSession.expires_at>Math.floor(Date.now()/1000)+60)return sbSession;
+  try{
+    const body=await sbAuth('/token?grant_type=refresh_token',{body:{refresh_token:sbSession.refresh_token}});
+    const next=sessionFromAuthBody(body);
+    if(next)saveSbSession(next);
+  }catch(e){
+    const status=e&&e.info&&e.info.status;
+    const code=String((e&&e.info&&e.info.code)||'');
+    const msg=String((e&&e.info&&e.info.msg)||(e&&e.message)||'');
+    if(status===401||status===403||code==='invalid_grant'||/invalid.?grant|refresh token/.test(code+' '+msg))saveSbSession(null);
+  }
+  return sbSession;
+}
+const INVALID_LINK_MSG='This confirmation link is no longer valid. Request a new email, and open the latest link in this browser.';
+async function exchangeAuthCode(code,flow){
+  const preferred=flow==='recovery'?'recovery':'signup';
+  const order=preferred==='recovery'?['recovery','signup']:['signup','recovery'];
+  let lastErr=null;
+  for(let i=0;i<order.length;i++){
+    const verifier=readPkce(order[i]);
+    if(!verifier)continue;
+    try{
+      const body=await sbAuth('/token?grant_type=pkce',{body:{auth_code:code,code_verifier:verifier}});
+      clearPkce(order[i]);
+      return {session:sessionFromAuthBody(body),flow:order[i]};
+    }catch(e){
+      if(!e||!e.info||!e.info.status)throw e;
+      lastErr=e;
+    }
+  }
+  const err=new Error(INVALID_LINK_MSG);
+  err.info=(lastErr&&lastErr.info)||{status:400,code:'invalid_link',msg:''};
+  throw err;
+}
+function capturedAuth(){
+  return window.__BK_AUTH_CALLBACK||captureAndStripAuthCallback()||{search:{},hash:{}};
+}
+function authParam(name){
+  const cap=capturedAuth();
+  return (cap.search&&cap.search[name])||(cap.hash&&cap.hash[name])||'';
+}
+function cleanAuthUrl(nextHash){
+  const cleanSearch=new URLSearchParams(location.search);
+  ['code','flow','type','error','error_code','error_description','token_hash','token'].forEach(k=>cleanSearch.delete(k));
+  const q=cleanSearch.toString();
+  history.replaceState(null,'',location.pathname+(q?'?'+q:'')+(nextHash||''));
+}
+function authExchangeDefinitive(err){
+  const status=err&&err.info&&err.info.status;
+  return !!(status&&status>=400&&status<500);
+}
+async function consumeAuthRedirect(){
+  if(window.__BK_AUTH_EXCHANGING)return null;
+  const errCode=authParam('error_code')||authParam('error');
+  if(errCode){
+    clearStoredAuthCallback();
+    cleanAuthUrl('#signin');
+    setAuthNotice(INVALID_LINK_MSG,'err');
+    return {view:'signin'};
+  }
+  const code=authParam('code');
+  const flow=authParam('flow')||(authParam('type')==='recovery'?'recovery':'');
+  if(code){
+    window.__BK_AUTH_EXCHANGING=true;
+    try{
+      const exchanged=await exchangeAuthCode(code,flow);
+      const session=exchanged&&exchanged.session;
+      if(session){
+        saveSbSession(session);
+        setPendingEmail('');
+        clearStoredAuthCallback();
+        const recovery=flow==='recovery'||(exchanged&&exchanged.flow==='recovery');
+        cleanAuthUrl(recovery?'#reset':'#account');
+        if(recovery)return {view:'reset'};
+        if(typeof bkTrack==='function')bkTrack('signup_completed');
+        setAuthNotice('Your email is confirmed. You are signed in.');
+        return {view:'account',signedIn:true};
+      }
+      clearStoredAuthCallback();
+      cleanAuthUrl('#signin');
+      setAuthNotice(INVALID_LINK_MSG,'err');
+      return {view:'signin'};
+    }catch(e){
+      if(!authExchangeDefinitive(e)){
+        window.__BK_AUTH_EXCHANGING=false;
+        return null;
+      }
+      clearStoredAuthCallback();
+      cleanAuthUrl('#signin');
+      setAuthNotice(INVALID_LINK_MSG,'err');
+      return {view:'signin'};
+    }
+  }
+  const access=authParam('access_token');
+  if(access){
+    window.__BK_AUTH_EXCHANGING=true;
+    const userRes=await fetch(sbConfig.url+'/auth/v1/user',{headers:{apikey:sbConfig.anonKey,Authorization:'Bearer '+access}}).catch(()=>null);
+    if(!userRes||userRes.status>=500){
+      window.__BK_AUTH_EXCHANGING=false;
+      return null;
+    }
+    const userBody=userRes.ok?await userRes.json().catch(()=>null):null;
+    const session=sessionFromAuthBody({
+      access_token:access,
+      refresh_token:authParam('refresh_token')||'',
+      expires_in:Number(authParam('expires_in')||3600),
+      user:userBody
+    });
+    const recovery=flow==='recovery'||authParam('type')==='recovery';
+    clearStoredAuthCallback();
+    cleanAuthUrl(recovery?'#reset':'#account');
+    if(session){
+      saveSbSession(session);
+      setPendingEmail('');
+      if(recovery)return {view:'reset'};
+      if(typeof bkTrack==='function')bkTrack('signup_completed');
+      setAuthNotice('Your email is confirmed. You are signed in.');
+      return {view:'account',signedIn:true};
+    }
+    setAuthNotice('Your email is confirmed. Please sign in.');
+    return {view:'signin'};
+  }
+  return null;
+}
+async function initStorefrontAuth(){
+  await loadSbConfig();
+  if(sbReady()){
+    await consumeAuthRedirect();
+    await refreshSbSession();
+    if(sbSession&&sbSession.access_token){
+      try{
+        const user=await sbAuth('/user',{method:'GET',token:sbSession.access_token});
+        if(user&&user.id){sbSession.user=user;saveSbSession(sbSession);}
+      }catch(e){
+        const status=e&&e.info&&e.info.status;
+        if(status===401||status===403)saveSbSession(null);
+      }
+    }
+  }
+}
 
 let authNext=null; // page to return to after sign in / sign up
 function renderAccountNav(){
@@ -3500,7 +3925,11 @@ function renderAccountNav(){
     ? '<div class="m-acct-who">'+av+'<span>Signed in as '+esc(u.profile.name||u.name||u.email)+'</span></div><div class="m-acct-row"><a class="btn btn-outline btn-sm" href="#account" data-go="account">My account</a><button type="button" class="btn btn-ghost btn-sm" data-signout>Sign out</button></div>'
     : '<div class="m-acct-row"><a class="btn btn-outline btn-sm" href="#signin" data-go="signin">Sign in</a><a class="btn btn-primary btn-sm" href="#signup" data-go="signup">Sign up</a></div>';
 }
-function signOut(){
+async function signOut(){
+  if(sbSession&&sbSession.access_token&&sbReady()){
+    try{await sbAuth('/logout',{token:sbSession.access_token});}catch(e){}
+  }
+  saveSbSession(null);
   setSession(null);
   try{if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.disableAutoSelect();}catch(e){}
   co.filledFor=null;co.draft=null;co.done=null;
@@ -3577,10 +4006,11 @@ function onGoogleCredential(resp){
     accounts.users.push(u);
   }
   saveAccounts();
+  saveSbSession(null);
   afterAuth(u,'Signed in with Google');
 }
 function afterAuth(u,msg){
-  setSession(u.id);
+  if(!u.supabase)setSession(u.id);
   co.filledFor=null;
   renderAccountNav();
   toast(msg);
@@ -3590,26 +4020,82 @@ function afterAuth(u,msg){
 
 /* ---------- account pages ---------- */
 let acctView='signin';
+let authReady=false;
 function renderAccount(view){
   acctView=view||'signin';
   const root=$('#accountRoot');if(!root)return;
+  if(!authReady){root.innerHTML='<div class="auth-card"><p class="muted">Loading account…</p></div>';return;}
   const u=currentUser();
   if(acctView==='account'){
     if(!u){acctView='signin';}
     else{root.innerHTML=accountHtml(u);return;}
   }
+  if(acctView==='confirm'){root.innerHTML=confirmHtml();return;}
+  if(acctView==='forgot'){root.innerHTML=forgotHtml();return;}
+  if(acctView==='reset'){root.innerHTML=resetHtml();return;}
   root.innerHTML=authHtml(acctView==='signup'?'signup':'signin');
   mountGoogleButtons(root);
+  if(authNotice){
+    if(authNoticeKind==='err')showAuthErr(authNotice);
+    else showAuthOk(authNotice);
+    authNotice='';
+  }
+}
+function noticeHtml(){
+  return '<div class="auth-err" id="authErr" role="alert" hidden></div><div class="auth-ok" id="authOk" role="status" hidden></div>';
+}
+function confirmHtml(){
+  const email=pendingConfirmEmail;
+  return '<div class="auth-card">'+
+    '<span class="eyebrow">Almost done</span>'+
+    '<h1>Check your email to confirm your account</h1>'+
+    '<p class="muted" style="font-size:.92rem">We sent a confirmation link'+(email?' to <b>'+esc(email)+'</b>':'')+'. Open that email and tap the link before you sign in. If you do not see it, check spam.</p>'+
+    noticeHtml()+
+    '<div class="auth-actions">'+
+    '<button type="button" class="btn btn-primary" data-resend-confirm'+(email?'':' disabled')+'>Resend confirmation email</button>'+
+    '<a href="#signin" class="btn btn-outline" data-go="signin">Go to sign in</a>'+
+    '</div>'+
+    '<p class="auth-switch">Wrong email? <a href="#signup" data-go="signup">Create an account</a></p>'+
+    '<p class="auth-local">You need to confirm this email before the account can sign in.</p>'+
+    '</div>';
+}
+function forgotHtml(){
+  return '<div class="auth-card">'+
+    '<span class="eyebrow">Account help</span>'+
+    '<h1>Forgot password</h1>'+
+    '<p class="muted" style="font-size:.92rem">Enter the email for your account. If it is registered, we will send a reset link.</p>'+
+    noticeHtml()+
+    '<form class="form" id="forgotForm" novalidate>'+
+    '<div class="field"><label for="fgEmail">Email <span class="req">*</span></label><input id="fgEmail" name="email" type="email" autocomplete="email"><span class="err">Please enter a valid email.</span></div>'+
+    '<button type="submit" class="btn btn-primary btn-block">Send reset link</button>'+
+    '</form>'+
+    '<p class="auth-switch"><a href="#signin" data-go="signin">Back to sign in</a></p>'+
+    '</div>';
+}
+function resetHtml(){
+  return '<div class="auth-card">'+
+    '<span class="eyebrow">Account help</span>'+
+    '<h1>Choose a new password</h1>'+
+    '<p class="muted" style="font-size:.92rem">Enter a new password for your account.</p>'+
+    noticeHtml()+
+    '<form class="form" id="resetForm" novalidate>'+
+    '<div class="field"><label for="rsPass">New password <span class="req">*</span></label><input id="rsPass" name="password" type="password" autocomplete="new-password"><button type="button" class="pw-toggle" data-pw-toggle="rsPass">Show password</button><span class="err">Please use at least 8 characters.</span></div>'+
+    '<div class="field"><label for="rsPass2">Confirm password <span class="req">*</span></label><input id="rsPass2" name="password2" type="password" autocomplete="new-password"><span class="err">The passwords do not match.</span></div>'+
+    '<button type="submit" class="btn btn-primary btn-block">Save new password</button>'+
+    '</form>'+
+    '<p class="auth-switch"><a href="#signin" data-go="signin">Back to sign in</a></p>'+
+    '</div>';
 }
 function authHtml(kind){
   const signup=kind==='signup';
+  const legacyHint=(!signup&&legacyLocalEmailHint())?'<p class="auth-local">Older accounts saved only in this browser cannot be verified. Sign up again with the same email. Saved details stay if the email matches.</p>':'';
   return '<div class="auth-card">'+
     '<span class="eyebrow">'+(signup?'Create account':'Welcome back')+'</span>'+
     '<h1>'+(signup?'Sign up':'Sign in')+'</h1>'+
-    '<p class="muted" style="font-size:.92rem">'+(signup?'Save your details and your own transhippers, so checkout is faster next time.':'Sign in to fill your checkout details automatically.')+'</p>'+
+    '<p class="muted" style="font-size:.92rem">'+(signup?'Save your details and your own transhippers, so checkout is faster next time. Confirm your email before you sign in.':'Sign in to fill your checkout details automatically.')+'</p>'+
     googleBlock(kind)+
     '<div class="g-sep"><span>or use email and password</span></div>'+
-    '<div class="auth-err" id="authErr" role="alert" hidden></div>'+
+    noticeHtml()+
     '<form class="form" id="'+(signup?'signupForm':'signinForm')+'" novalidate>'+
     (signup?'<div class="field"><label for="suName">Full name <span class="req">*</span></label><input id="suName" name="name" autocomplete="name"><span class="err">Please enter your name.</span></div>':'')+
     '<div class="field"><label for="auEmail">Email <span class="req">*</span></label><input id="auEmail" name="email" type="email" autocomplete="email"><span class="err">Please enter a valid email.</span></div>'+
@@ -3617,24 +4103,57 @@ function authHtml(kind){
     (signup?'<div class="field"><label for="suPass2">Confirm password <span class="req">*</span></label><input id="suPass2" name="password2" type="password" autocomplete="new-password"><span class="err">The passwords do not match.</span></div>':'')+
     '<button type="submit" class="btn btn-primary btn-block">'+(signup?'Create account':'Sign in')+'</button>'+
     '</form>'+
+    (signup?'':'<p class="auth-switch"><a href="#forgot" data-go="forgot">Forgot password?</a></p>')+
     '<p class="auth-switch">'+(signup?'Already have an account? <a href="#signin" data-go="signin">Sign in</a>':'New here? <a href="#signup" data-go="signup">Create an account</a>')+'</p>'+
     (authNext==='checkout'?'<p class="auth-switch"><a href="#checkout" data-go="checkout">Continue to checkout as a guest</a></p>':'')+
-    '<p class="auth-local">Accounts are saved only in this browser on this device.</p>'+
+    '<p class="auth-local">Email accounts are verified by Supabase. Saved checkout details stay in this browser for the signed-in account.</p>'+
+    legacyHint+
     '</div>';
 }
-function showAuthErr(msg){const e=$('#authErr');if(e){e.textContent=msg;e.hidden=false;}}
+function legacyLocalEmailHint(){
+  accounts=loadAccounts();
+  return accounts.users.some(u=>u&&u.hash&&!u.googleSub);
+}
+function showAuthErr(msg){const e=$('#authErr');if(e){e.textContent=msg;e.hidden=false;}const o=$('#authOk');if(o)o.hidden=true;}
+function showAuthOk(msg){const e=$('#authOk');if(e){e.textContent=msg;e.hidden=false;}const er=$('#authErr');if(er)er.hidden=true;}
 function markInvalid(form,name,bad){const el=form.elements[name];if(el)el.closest('.field').classList.toggle('invalid',!!bad);return !bad;}
+function setBusy(form,busy){const b=form&&form.querySelector('[type=submit]');if(b){b.disabled=!!busy;}}
+async function resendConfirm(email){
+  email=normEmail(email||pendingConfirmEmail);
+  if(!EMAIL_RE.test(email)){showAuthErr('Enter the email you used to sign up, then resend the confirmation.');return;}
+  if(Date.now()<resendWaitUntil){showAuthErr('Please wait a minute before requesting another email.');return;}
+  if(!sbReady()){showAuthErr('Email accounts are not configured yet.');return;}
+  try{
+    const pkce=await makePkce('signup',true);
+    await sbAuth('/resend?redirect_to='+encodeURIComponent(storefrontAuthUrl()),{body:{type:'signup',email,code_challenge:pkce.challenge,code_challenge_method:'s256'}});
+    resendWaitUntil=Date.now()+60000;
+    setPendingEmail(email);
+    showAuthOk('If that account still needs confirmation, a new email is on the way.');
+  }catch(err){
+    showAuthErr(err.message||'Could not resend the confirmation email.');
+  }
+}
 $('#accountRoot').addEventListener('input',e=>{const fl=e.target.closest('.field');if(fl)fl.classList.remove('invalid');const er=$('#authErr');if(er)er.hidden=true;});
 $('#accountRoot').addEventListener('click',e=>{
   const t=e.target.closest('[data-pw-toggle]');
   if(t){const i=document.getElementById(t.dataset.pwToggle);if(i){const show=i.type==='password';i.type=show?'text':'password';t.textContent=show?'Hide password':'Show password';}return;}
+  if(e.target.closest('[data-resend-confirm]')){resendConfirm(pendingConfirmEmail);return;}
+  if(e.target.closest('[data-resend-unconfirmed]')){resendConfirm(($('#auEmail')&&$('#auEmail').value)||pendingConfirmEmail);return;}
   const ed=e.target.closest('[data-ts-edit]');if(ed){acctTsEdit=ed.dataset.tsEdit;renderAccount('account');return;}
   if(e.target.closest('[data-ts-cancel]')){acctTsEdit=null;renderAccount('account');return;}
   if(e.target.closest('[data-ts-add]')){acctTsEdit='new';renderAccount('account');return;}
   const del=e.target.closest('[data-ts-remove]');
   if(del){const u=currentUser();if(!u)return;const t=u.transhippers.find(x=>x.id===del.dataset.tsRemove);
-    openConfirm('Remove saved transhipper?','This removes '+(t?t.name:'this transhipper')+' from your saved transhippers. Past orders keep their record of it.','Remove',()=>{u.transhippers=u.transhippers.filter(x=>x.id!==del.dataset.tsRemove);saveAccounts();renderAccount('account');toast('Saved transhipper removed');});return;}
+    openConfirm('Remove saved transhipper?','This removes '+(t?t.name:'this transhipper')+' from your saved transhippers. Past orders keep their record of it.','Remove',()=>{u.transhippers=u.transhippers.filter(x=>x.id!==del.dataset.tsRemove);persistCurrentUser(u);renderAccount('account');toast('Saved transhipper removed');});return;}
 });
+function persistCurrentUser(u){
+  if(!u)return false;
+  accounts=loadAccounts();
+  if(u.supabase){accounts.profiles[u.id]=u;return saveAccounts();}
+  const i=accounts.users.findIndex(x=>x.id===u.id);
+  if(i>=0)accounts.users[i]=u;else accounts.users.push(u);
+  return saveAccounts();
+}
 $('#accountRoot').addEventListener('submit',async e=>{
   const f=e.target;
   if(f.id==='signupForm'||f.id==='signinForm'){
@@ -3642,6 +4161,7 @@ $('#accountRoot').addEventListener('submit',async e=>{
     const fd=new FormData(f);
     const email=normEmail(fd.get('email')),pw=String(fd.get('password')||'');
     accounts=loadAccounts();
+    if(!sbReady()){showAuthErr('Email accounts are not configured yet. Please try again later or use Google if it is available.');return;}
     if(f.id==='signupForm'){
       const name=String(fd.get('name')||'').trim(),pw2=String(fd.get('password2')||'');
       let ok=markInvalid(f,'name',!name);
@@ -3649,54 +4169,131 @@ $('#accountRoot').addEventListener('submit',async e=>{
       ok=markInvalid(f,'password',pw.length<8)&&ok;
       ok=markInvalid(f,'password2',pw!==pw2||!pw2)&&ok;
       if(!ok)return;
-      if(findUserByEmail(email)){showAuthErr('An account with this email already exists in this browser. Please sign in instead.');return;}
+      setBusy(f,true);
       try{
-        const salt=newSalt(),hash=await hashPassword(pw,salt);
-        const u=normUser({id:newId('u_'),name,email,salt,hash,createdAt:new Date().toISOString(),profile:{name,email}});
-        accounts.users.push(u);
-        if(!saveAccounts())return;
-        afterAuth(u,'Welcome, '+name.split(/\s+/)[0]+'! Your account is ready.');
+        const pkce=await makePkce('signup');
+        const body=await sbAuth('/signup?redirect_to='+encodeURIComponent(storefrontAuthUrl()),{body:{email,password:pw,data:{full_name:name},code_challenge:pkce.challenge,code_challenge_method:'s256'}});
+        const session=sessionFromAuthBody(body);
+        if(session){
+          saveSbSession(session);
+          const u=profileForSbUser(session.user);
+          if(name){u.profile.name=name;u.name=name;persistCurrentUser(u);}
+          afterAuth(u,'Welcome, '+name.split(/\s+/)[0]+'! Your account is ready.');
+          return;
+        }
+        const identities=body&&body.identities;
+        if(Array.isArray(identities)&&identities.length===0){
+          setPendingEmail(email);
+          showAuthErr('An account with this email already exists. Sign in, or resend the confirmation email if you have not confirmed yet.');
+          return;
+        }
+        setPendingEmail(email);
+        go('confirm');
       }catch(err){showAuthErr(err.message||'Could not create the account.');}
+      finally{setBusy(f,false);}
       return;
     }
     let ok=markInvalid(f,'email',!EMAIL_RE.test(email));
     ok=markInvalid(f,'password',!pw)&&ok;
     if(!ok)return;
-    const u=findUserByEmail(email);
-    if(!u){showAuthErr('No account with this email was found in this browser. Please check the email or sign up.');return;}
-    if(!u.hash){showAuthErr('This account uses Google sign-in. Please use the Google button above.');return;}
+    setBusy(f,true);
     try{
-      const h=await hashPassword(pw,u.salt||'');
-      if(h!==u.hash){showAuthErr('The password is not correct.');return;}
-      afterAuth(normUser(u),'Welcome back, '+String(u.profile.name||u.name||'').split(/\s+/)[0]+'!');
-    }catch(err){showAuthErr(err.message||'Could not sign in.');}
+      const body=await sbAuth('/token?grant_type=password',{body:{email,password:pw}});
+      const session=sessionFromAuthBody(body);
+      if(!session){showAuthErr('Could not sign in.');return;}
+      if(session.user&&session.user.email_confirmed_at===null){
+        setPendingEmail(email);
+        showAuthErr('Please confirm your email before signing in.');
+        return;
+      }
+      saveSbSession(session);
+      setPendingEmail('');
+      const u=profileForSbUser(session.user);
+      afterAuth(u,'Welcome back, '+String(u.profile.name||u.name||'').split(/\s+/)[0]+'!');
+    }catch(err){
+      if(err.info&& (err.info.code==='email_not_confirmed'||/email not confirmed/i.test(err.info.msg))){
+        setPendingEmail(email);
+        const box=$('#authErr');
+        if(box){box.hidden=false;box.innerHTML='Please confirm your email before signing in. <button type="button" class="pw-toggle" data-resend-unconfirmed>Resend confirmation email</button>';}
+        return;
+      }
+      const legacy=legacyAccountByEmail(email);
+      if(legacy&&legacy.hash&&err.info&&(err.info.code==='invalid_credentials'||/invalid login/i.test(err.info.msg||''))){
+        showAuthErr('This browser has an older account that cannot be verified. Please sign up again with the same email. Your saved details will be kept if the email matches.');
+        return;
+      }
+      showAuthErr(err.message||'Could not sign in.');
+    }finally{setBusy(f,false);}
+    return;
+  }
+  if(f.id==='forgotForm'){
+    e.preventDefault();
+    const email=normEmail(new FormData(f).get('email'));
+    if(!markInvalid(f,'email',!EMAIL_RE.test(email)))return;
+    if(!sbReady()){showAuthErr('Email accounts are not configured yet.');return;}
+    setBusy(f,true);
+    try{
+      const pkce=await makePkce('recovery');
+      await sbAuth('/recover?redirect_to='+encodeURIComponent(storefrontAuthUrl('recovery')),{body:{email,code_challenge:pkce.challenge,code_challenge_method:'s256'}});
+      showAuthOk('If that email is registered, a reset link is on the way. Please check your inbox.');
+    }catch(err){showAuthErr(err.message||'Could not send the reset email.');}
+    finally{setBusy(f,false);}
+    return;
+  }
+  if(f.id==='resetForm'){
+    e.preventDefault();
+    const fd=new FormData(f);const pw=String(fd.get('password')||''),pw2=String(fd.get('password2')||'');
+    let ok=markInvalid(f,'password',pw.length<8);
+    ok=markInvalid(f,'password2',pw!==pw2||!pw2)&&ok;
+    if(!ok)return;
+    if(!sbSession||!sbSession.access_token){showAuthErr('Open the reset link from your email, then choose a new password.');return;}
+    setBusy(f,true);
+    try{
+      await sbAuth('/user',{method:'PUT',token:sbSession.access_token,body:{password:pw}});
+      const u=currentUser();
+      afterAuth(u||profileForSbUser(sbSession.user),'Your password is updated.');
+    }catch(err){showAuthErr(err.message||'Could not update the password.');}
+    finally{setBusy(f,false);}
     return;
   }
   if(f.id==='profileForm'){
     e.preventDefault();
     const u=currentUser();if(!u)return;
     const fd=new FormData(f);const v=k=>String(fd.get(k)||'').trim();
-    const p={name:v('name'),email:normEmail(fd.get('email')),phone:v('phone'),country:v('country'),street:v('street'),city:v('city'),region:v('region'),postal:v('postal'),type:fd.get('type')==='Wholesale'?'Wholesale':'Retail'};
+    const p={name:v('name'),email:u.supabase?normEmail(u.email):normEmail(fd.get('email')),phone:v('phone'),country:v('country'),street:v('street'),city:v('city'),region:v('region'),postal:v('postal'),type:fd.get('type')==='Wholesale'?'Wholesale':'Retail'};
     let ok=markInvalid(f,'name',!p.name);
     ok=markInvalid(f,'email',!EMAIL_RE.test(p.email))&&ok;
     if(!ok)return;
-    const clash=findUserByEmail(p.email);
-    if(clash&&clash.id!==u.id){toast('Another account in this browser already uses that email.');return;}
+    if(!u.supabase){
+      const clash=findUserByEmail(p.email);
+      if(clash&&clash.id!==u.id){toast('Another account in this browser already uses that email.');return;}
+    }
     u.profile=Object.assign({},u.profile,p);u.name=p.name;u.email=p.email;
-    if(saveAccounts()){co.filledFor=null;renderAccountNav();renderAccount('account');const m=$('#profileMsg');if(m)m.textContent='Your details are saved.';toast('Your details are saved');}
+    if(persistCurrentUser(u)){co.filledFor=null;renderAccountNav();renderAccount('account');const m=$('#profileMsg');if(m)m.textContent='Your details are saved.';toast('Your details are saved');}
     return;
   }
   if(f.id==='pwForm'){
     e.preventDefault();
     const u=currentUser();if(!u)return;
     const fd=new FormData(f);const cur=String(fd.get('current')||''),nw=String(fd.get('next')||'');
+    if(u.supabase){
+      let ok=markInvalid(f,'current',!cur);
+      ok=markInvalid(f,'next',nw.length<8)&&ok;
+      if(!ok)return;
+      try{
+        await sbAuth('/token?grant_type=password',{body:{email:u.email,password:cur}});
+        await sbAuth('/user',{method:'PUT',token:sbSession.access_token,body:{password:nw}});
+        renderAccount('account');toast('Password updated');
+      }catch(err){markInvalid(f,'current',true);toast(err.message||'Could not update the password.');}
+      return;
+    }
     let ok=true;
     if(u.hash){try{ok=(await hashPassword(cur,u.salt||''))===u.hash;}catch(err){ok=false;}}
     ok=markInvalid(f,'current',!ok)&&ok;
     ok=markInvalid(f,'next',nw.length<8)&&ok;
     if(!ok)return;
     const salt=newSalt();u.salt=salt;u.hash=await hashPassword(nw,salt);
-    if(saveAccounts()){renderAccount('account');toast('Password updated');}
+    if(persistCurrentUser(u)){renderAccount('account');toast('Password updated');}
     return;
   }
   if(f.id==='acctTsForm'){
@@ -3711,7 +4308,7 @@ $('#accountRoot').addEventListener('submit',async e=>{
     if(id&&id!=='new'){const x=u.transhippers.find(y=>y.id===id);if(x)Object.assign(x,t);}
     else u.transhippers.push(Object.assign({id:newId('c_')},t));
     acctTsEdit=null;
-    if(saveAccounts()){renderAccount('account');toast('Saved transhipper saved');}
+    if(persistCurrentUser(u)){renderAccount('account');toast('Saved transhipper saved');}
   }
 });
 let acctTsEdit=null;
@@ -3732,14 +4329,18 @@ function accountHtml(u){
   const p=u.profile;
   const first=esc(String(p.name||u.email||'?').trim().charAt(0).toUpperCase());
   const list=u.transhippers;
+  const emailField=u.supabase
+    ? '<div class="field"><label for="pfEmail">Email</label><input id="pfEmail" name="email" type="email" value="'+esc(p.email||u.email)+'" readonly><span class="dsub">This is the confirmed sign-in email.</span></div>'
+    : '<div class="field"><label for="pfEmail">Email <span class="req">*</span></label><input id="pfEmail" name="email" type="email" value="'+esc(p.email||u.email)+'" autocomplete="email"><span class="err">Please enter a valid email.</span></div>';
   return '<div class="co-head"><span class="eyebrow">My account</span><h1>Hello, '+esc(String(p.name||'').split(/\s+/)[0]||'there')+'</h1><p class="lead muted">Your saved details fill in the checkout page automatically.</p></div>'+
   '<div class="acct-grid"><aside class="acct-side"><span class="acct-av">'+(u.picture?'<img src="'+esc(u.picture)+'" alt="" referrerpolicy="no-referrer">':first)+'</span><b style="display:block">'+esc(p.name||u.name||'')+'</b><div class="dsub">'+esc(u.email)+'</div>'+
     (u.googleSub?'<div class="dsub" style="margin-top:6px">Google sign-in linked</div>':'')+
-    '<button type="button" class="btn btn-outline btn-sm" data-signout>Sign out</button><p class="auth-local">Your account is saved only in this browser on this device.</p></aside>'+
+    (u.supabase?'<div class="dsub" style="margin-top:6px">Email confirmed</div>':'')+
+    '<button type="button" class="btn btn-outline btn-sm" data-signout>Sign out</button><p class="auth-local">'+(u.supabase?'Saved checkout details stay in this browser for this account.':'Your Google account is saved only in this browser on this device.')+'</p></aside>'+
   '<div><div class="co-card"><h2>My details</h2><p class="co-sub">These are filled in for you on the checkout page.</p>'+
     '<form class="form" id="profileForm" novalidate>'+
     '<div class="form-2"><div class="field"><label for="pfName">Full name <span class="req">*</span></label><input id="pfName" name="name" value="'+esc(p.name)+'" autocomplete="name"><span class="err">Please enter your name.</span></div>'+
-    '<div class="field"><label for="pfEmail">Email <span class="req">*</span></label><input id="pfEmail" name="email" type="email" value="'+esc(p.email||u.email)+'" autocomplete="email"><span class="err">Please enter a valid email.</span></div></div>'+
+    emailField+'</div>'+
     '<div class="form-2"><div class="field"><label for="pfPhone">Phone / WhatsApp</label><input id="pfPhone" name="phone" type="tel" value="'+esc(p.phone)+'" autocomplete="tel"></div>'+
     '<div class="field"><label for="pfCountry">Country</label><input id="pfCountry" name="country" value="'+esc(p.country)+'" autocomplete="country-name"></div></div>'+
     '<div class="field"><label for="pfStreet">Street address</label><input id="pfStreet" name="street" value="'+esc(p.street)+'" autocomplete="street-address"></div>'+
@@ -3754,11 +4355,11 @@ function accountHtml(u){
       '<div class="row-actions"><button type="button" class="ib" data-ts-edit="'+esc(t.id)+'" aria-label="Edit '+esc(t.name)+'" title="Edit">'+icon('i-edit')+'</button><button type="button" class="ib" data-ts-remove="'+esc(t.id)+'" aria-label="Remove '+esc(t.name)+'" title="Remove">'+icon('i-trash')+'</button></div></div>').join('')+'</div>':'<p class="muted" style="margin-top:12px;font-size:.92rem">No saved transhippers yet.</p>')+
     (acctTsEdit?acctTsFormHtml(acctTsEdit==='new'?null:Object.assign({},list.find(x=>x.id===acctTsEdit)||{})):'<button type="button" class="btn btn-outline btn-sm" style="margin-top:14px" data-ts-add>'+icon('i-plus','ic ic-sm')+'Add a transhipper</button>')+
   '</div>'+
-  '<div class="co-card"><h2>'+(u.hash?'Change password':'Set a password')+'</h2>'+(u.hash?'':'<p class="co-sub">You signed up with Google. You can also set a password to sign in with email.</p>')+
+  '<div class="co-card"><h2>'+(u.googleSub&&!u.supabase&&!u.hash?'Set a password':'Change password')+'</h2>'+(u.googleSub&&!u.supabase?'<p class="co-sub">You signed up with Google. You can also set a password to sign in with email on this device.</p>':'')+
     '<form class="form" id="pwForm" novalidate>'+
-    (u.hash?'<div class="field"><label for="pwCur">Current password</label><input id="pwCur" name="current" type="password" autocomplete="current-password"><span class="err">The current password is not correct.</span></div>':'')+
+    ((u.supabase||u.hash)?'<div class="field"><label for="pwCur">Current password</label><input id="pwCur" name="current" type="password" autocomplete="current-password"><span class="err">The current password is not correct.</span></div>':'')+
     '<div class="field"><label for="pwNew">New password</label><input id="pwNew" name="next" type="password" autocomplete="new-password"><span class="err">Please use at least 8 characters.</span></div>'+
-    '<button type="submit" class="btn btn-dark" style="justify-self:start">'+(u.hash?'Update password':'Set password')+'</button></form></div>'+
+    '<button type="submit" class="btn btn-dark" style="justify-self:start">'+((u.supabase||u.hash)?'Update password':'Set password')+'</button></form></div>'+
   '</div></div>';
 }
 
@@ -4184,6 +4785,7 @@ function openLocalChat(id){
   if(f)chat.fishId=f.id;
   saveChat();
   const p=$('#chatPanel');p.hidden=false;requestAnimationFrame(()=>p.classList.add('show'));
+  if(typeof bkTrack==='function')bkTrack('chat_opened');
   $('#chatFab').classList.add('is-open');
   renderChat();
   const inp=$('#chatInput');
@@ -4865,7 +5467,14 @@ updateCartBadge();
 renderChecklist();
 renderHome();
 applyRoute();
+renderAccountNav();
 loadRemoteProducts();
+initStorefrontAuth().catch(()=>{}).finally(()=>{
+  authReady=true;
+  applyRoute();
+  renderAccountNav();
+  if(authNotice){toast(authNotice);authNotice='';}
+});
 })();
 </script>
 </body>

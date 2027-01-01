@@ -4,7 +4,7 @@ This chat lives on the Alibaba page, `alibaba/index.html`. The first site, root 
 
 Customers chat on the website. Messages are stored in the existing Supabase project **Betta Kaii** (`lrbsplkulgjveozzsarp`, `https://lrbsplkulgjveozzsarp.supabase.co`). The browser never receives the Supabase service role key. The Vercel API routes in `api/chat/` are the only place that key is used.
 
-GitHub Pages can publish the static pages, but it cannot run the chat API or keep the service role key. The built-in chat works after the Vercel project `betta-kaii` is deployed with the environment variables below. Until that API answers, the Alibaba page keeps the existing email and WhatsApp handoff and does not say a message was delivered.
+Buyer email verification and Umami tracking are described in `ACCOUNTS.md`. GitHub Pages can publish the static pages, but it cannot run the chat API or keep the service role key. The built-in chat works after the Vercel project `betta-kaii` is deployed with the environment variables below. Until that API answers, the Alibaba page keeps the existing email and WhatsApp handoff and does not say a message was delivered.
 
 ## What customers and David get
 
@@ -27,6 +27,7 @@ Set these on the Vercel project **betta-kaii**. Do not commit them.
 | --- | --- | --- |
 | `SUPABASE_URL` | Server | `https://lrbsplkulgjveozzsarp.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | Supabase → Project Settings → API → `service_role`. Never put this in `alibaba/index.html`. |
+| `SUPABASE_ANON_KEY` | `/api/config` and the browser | Public anon or publishable key. Needed for buyer email sign-up. Safe to expose. Never use the service role key here. See `ACCOUNTS.md`. |
 | `DASHBOARD_PASSWORD` | Server only | Optional. Used only as the initial inbox password when no stored password exists yet. If it is empty, the temporary initial password is `123456`. After David changes the password, the stored hash wins and this value is ignored. |
 | `CHAT_SESSION_SECRET` | Server only | Optional long random string used to sign staff login tokens. If empty, the server derives a secret from `DASHBOARD_PASSWORD` or the service role key. |
 | `CHAT_ALLOWED_ORIGINS` | Server | Optional extra browser origins, comma-separated. GitHub Pages (`https://tomyum18.github.io`) and localhost are already allowed. |
