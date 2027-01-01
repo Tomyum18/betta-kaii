@@ -19,7 +19,7 @@ Older accounts that lived only in this browser cannot be verified. The sign-in p
 3. If Supabase rate-limits mail, the page asks the buyer to wait. It does not retry in a loop.
 4. The confirmation link returns to `/alibaba/` on Vercel or GitHub Pages. The buyer is signed in when the link can finish in that browser. Otherwise the site opens Sign in with a success or retry message.
 5. An unconfirmed user who tries to sign in sees a clear message and a resend link.
-6. **Forgot password?** sends a Supabase reset email.
+6. **Forgot password?** sends a Supabase reset email. The reset link returns to `/alibaba/?flow=recovery` and then opens the reset form.
 
 ### Environment variable
 
@@ -29,7 +29,7 @@ Add this on the Vercel project **betta-kaii** for Production, Preview, and Devel
 | --- | --- | --- |
 | `SUPABASE_ANON_KEY` | `/api/config`, then the browser | Public anon or publishable key from Supabase → Project Settings → API. Safe to expose. Never put `SUPABASE_SERVICE_ROLE_KEY` here. |
 
-`SUPABASE_URL` is already set. `/api/config` returns only the URL and the anon key. It refuses to return a value that matches the service role key.
+`SUPABASE_URL` is already set. `/api/config` returns only the URL and the anon key. It refuses a service role key, a key starting with `sb_secret_`, and any JWT whose role is not `anon`. A public `sb_publishable_` key is allowed.
 
 The storefront reads the anon key in this order:
 
@@ -59,6 +59,8 @@ In project `lrbsplkulgjveozzsarp`:
    - `http://localhost:3000/alibaba/**`
 5. If Vercel preview URLs should confirm email too, also add `https://*-*.vercel.app/alibaba/**` or the exact preview origin.
 
+The reset link uses `redirect_to=/alibaba/?flow=recovery`. No extra allow-list entries are required while the existing `/alibaba/**` wildcards stay in place. Those wildcards already match the query string. The exact `/alibaba/` entries do not match a URL that includes `?flow=recovery`, so keep the `/**` entries.
+
 The default Confirm signup and Reset password templates can stay as they are. The site sends `redirect_to` for the page the buyer used.
 
 ## Umami analytics
@@ -78,7 +80,7 @@ Optional events, with no email or other personal data:
 - `add_to_cart` with the fish SKU
 - `checkout_started`
 - `chat_opened`
-- `signup_completed`
+- `signup_completed` after the confirmation link succeeds
 
 The repository does not set Content-Security-Policy headers, so no CSP change was required. If a CSP is added later, allow `https://cloud.umami.is`.
 

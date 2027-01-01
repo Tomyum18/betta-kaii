@@ -6,16 +6,32 @@ function env(name) {
   return String(process.env[name] || '').trim();
 }
 
+function jwtRole(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length < 2) return '';
+  try {
+    const padded = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = Buffer.from(padded, 'base64').toString('utf8');
+    const payload = JSON.parse(json);
+    return String((payload && payload.role) || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+function publicAnonKey(key, serviceKey) {
+  if (!key || key === serviceKey) return '';
+  if (key.indexOf('sb_secret_') === 0) return '';
+  if (key.indexOf('sb_publishable_') === 0) return key;
+  return jwtRole(key) === 'anon' ? key : '';
+}
+
 function publicConfig() {
   const supabaseUrl = env('SUPABASE_URL').replace(/\/$/, '');
-  const supabaseAnonKey = env('SUPABASE_ANON_KEY');
-  const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
-  // Never send the service role key to the browser, even if it was pasted
-  // into SUPABASE_ANON_KEY by mistake.
-  const anonSafe = supabaseAnonKey && supabaseAnonKey !== serviceKey ? supabaseAnonKey : '';
+  const supabaseAnonKey = publicAnonKey(env('SUPABASE_ANON_KEY'), env('SUPABASE_SERVICE_ROLE_KEY'));
   return {
     supabaseUrl: supabaseUrl || '',
-    supabaseAnonKey: anonSafe
+    supabaseAnonKey: supabaseAnonKey
   };
 }
 
@@ -38,3 +54,6 @@ module.exports = function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(publicConfig()));
 };
+
+module.exports.publicAnonKey = publicAnonKey;
+module.exports.jwtRole = jwtRole;

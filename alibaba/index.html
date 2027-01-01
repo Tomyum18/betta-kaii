@@ -2368,6 +2368,28 @@ window.BETTA_KAII_CONNECT = {
 <script>
 (function(){
 'use strict';
+function captureAndStripAuthCallback(){
+  if(window.__BK_AUTH_CALLBACK)return window.__BK_AUTH_CALLBACK;
+  const search=new URLSearchParams(location.search);
+  const hashRaw=String(location.hash||'').replace(/^#/,'');
+  const hashLooksAuth=/(?:^|&)(access_token|refresh_token|error|error_code|token_hash|type)=/.test(hashRaw);
+  const hash=hashLooksAuth?new URLSearchParams(hashRaw):null;
+  const keys=['code','flow','type','error','error_code','error_description','token_hash','token'];
+  const captured={search:{},hash:{}};
+  let found=false;
+  keys.forEach(k=>{if(search.has(k)){captured.search[k]=search.get(k);search.delete(k);found=true;}});
+  if(hash){
+    ['access_token','refresh_token','expires_in','expires_at','token_type','type','error','error_code','error_description','token_hash'].forEach(k=>{
+      if(hash.has(k)){captured.hash[k]=hash.get(k);found=true;}
+    });
+  }
+  if(!found)return null;
+  window.__BK_AUTH_CALLBACK=captured;
+  const q=search.toString();
+  history.replaceState(null,'',location.pathname+(q?'?'+q:'')+(hash?'':location.hash));
+  return captured;
+}
+captureAndStripAuthCallback();
 const KEY='bettaKaii.alibaba.v1';
 const IMG=window.__BK_IMG;
 const $=(s,r=document)=>r.querySelector(s);
@@ -3477,7 +3499,7 @@ function renderAll(){
 const ACCT_KEY='bettaKaii.alibaba.accounts.v1';
 const SESSION_KEY='bettaKaii.alibaba.session.v1';
 const SB_SESSION_KEY='bettaKaii.alibaba.sb.session.v1';
-const SB_PKCE_KEY='bettaKaii.alibaba.sb.pkce.v1';
+const SB_PKCE_KEY='bettaKaii.alibaba.sb.pkce.v2';
 const PENDING_EMAIL_KEY='bettaKaii.alibaba.pendingEmail.v1';
 const AUTH_NOTICE_KEY='bettaKaii.alibaba.authNotice.v1';
 // Google sign-in: paste the Google Cloud OAuth 2.0 Web client ID here (authorized JavaScript origin: https://tomyum18.github.io).
@@ -3599,11 +3621,12 @@ function setAuthNotice(msg){
   authNotice=msg||'';
   try{if(authNotice)sessionStorage.setItem(AUTH_NOTICE_KEY,authNotice);else sessionStorage.removeItem(AUTH_NOTICE_KEY);}catch(e){}
 }
-function storefrontAuthUrl(){
+function storefrontAuthUrl(flow){
   let path=location.pathname||'/';
   if(/index\.html$/i.test(path))path=path.replace(/index\.html$/i,'');
   if(!path.endsWith('/'))path+='/';
-  return location.origin+path;
+  const base=location.origin+path;
+  return flow==='recovery'?base+'?flow=recovery':base;
 }
 function authApiBase(){
   const connect=window.BETTA_KAII_CONNECT||{};
@@ -3614,14 +3637,17 @@ function authApiBase(){
 }
 async function loadSbConfig(){
   if(sbConfig.anonKey)return sbConfig;
+  const ctrl=typeof AbortController==='function'?new AbortController():null;
+  const timer=setTimeout(()=>{try{if(ctrl)ctrl.abort();}catch(e){}},4000);
   try{
-    const res=await fetch(authApiBase()+'/api/config');
+    const res=await fetch(authApiBase()+'/api/config',ctrl?{signal:ctrl.signal}:undefined);
     if(res.ok){
       const data=await res.json();
       if(data&&data.supabaseUrl)sbConfig.url=String(data.supabaseUrl).replace(/\/$/,'');
       if(data&&data.supabaseAnonKey)sbConfig.anonKey=String(data.supabaseAnonKey).trim();
     }
   }catch(e){}
+  clearTimeout(timer);
   return sbConfig;
 }
 function sbReady(){return !!(sbConfig.url&&sbConfig.anonKey);}
@@ -3630,15 +3656,47 @@ function b64url(buf){
   let s='';bytes.forEach(b=>{s+=String.fromCharCode(b);});
   return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-async function makePkce(){
+function readPkceStore(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(SB_PKCE_KEY)||'null');
+    if(raw&&typeof raw==='object')return {signup:String(raw.signup||''),recovery:String(raw.recovery||'')};
+  }catch(e){}
+  try{
+    const legacy=localStorage.getItem('bettaKaii.alibaba.sb.pkce.v1')||'';
+    if(legacy)return {signup:legacy,recovery:''};
+  }catch(e){}
+  return {signup:'',recovery:''};
+}
+function savePkceStore(store){
+  try{localStorage.setItem(SB_PKCE_KEY,JSON.stringify({signup:store.signup||'',recovery:store.recovery||''}));}catch(e){}
+}
+async function challengeFor(verifier){
+  return b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+}
+async function makePkce(flow,reuse){
+  flow=flow==='recovery'?'recovery':'signup';
+  const store=readPkceStore();
+  if(reuse&&store[flow]){
+    return {verifier:store[flow],challenge:await challengeFor(store[flow])};
+  }
   const raw=new Uint8Array(32);crypto.getRandomValues(raw);
   const verifier=b64url(raw);
-  const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-  try{localStorage.setItem(SB_PKCE_KEY,verifier);}catch(e){}
-  return {verifier,challenge};
+  store[flow]=verifier;
+  savePkceStore(store);
+  return {verifier,challenge:await challengeFor(verifier)};
 }
-function readPkce(){try{return localStorage.getItem(SB_PKCE_KEY)||'';}catch(e){return '';}}
-function clearPkce(){try{localStorage.removeItem(SB_PKCE_KEY);}catch(e){}}
+function readPkce(flow){
+  const store=readPkceStore();
+  return flow==='recovery'?store.recovery:store.signup;
+}
+function clearPkce(flow){
+  const store=readPkceStore();
+  if(flow==='recovery')store.recovery='';
+  else if(flow==='signup')store.signup='';
+  else{store.signup='';store.recovery='';}
+  savePkceStore(store);
+  try{localStorage.removeItem('bettaKaii.alibaba.sb.pkce.v1');}catch(e){}
+}
 function sbErrorInfo(status,body){
   const code=String((body&& (body.error_code||body.code||body.error))||'').toLowerCase();
   const msg=String((body&& (body.msg||body.error_description||body.message||body.error))||'');
@@ -3681,75 +3739,92 @@ async function refreshSbSession(){
     const body=await sbAuth('/token?grant_type=refresh_token',{body:{refresh_token:sbSession.refresh_token}});
     const next=sessionFromAuthBody(body);
     if(next)saveSbSession(next);
-  }catch(e){saveSbSession(null);}
+  }catch(e){
+    const status=e&&e.info&&e.info.status;
+    const code=String((e&&e.info&&e.info.code)||'');
+    const msg=String((e&&e.info&&e.info.msg)||(e&&e.message)||'');
+    if(status===401||status===403||code==='invalid_grant'||/invalid.?grant|refresh token/.test(code+' '+msg))saveSbSession(null);
+  }
   return sbSession;
 }
-async function exchangeAuthCode(code){
-  const verifier=readPkce();
-  if(!verifier){
-    const err=new Error('This confirmation link was opened on a different browser or device. Your email may already be confirmed. Please sign in.');
-    err.info={status:400,code:'pkce_missing',msg:''};
-    throw err;
+const INVALID_LINK_MSG='This confirmation link is no longer valid. Request a new email, and open the latest link in this browser.';
+async function exchangeAuthCode(code,flow){
+  const preferred=flow==='recovery'?'recovery':'signup';
+  const order=preferred==='recovery'?['recovery','signup']:['signup','recovery'];
+  let lastErr=null;
+  for(let i=0;i<order.length;i++){
+    const verifier=readPkce(order[i]);
+    if(!verifier)continue;
+    try{
+      const body=await sbAuth('/token?grant_type=pkce',{body:{auth_code:code,code_verifier:verifier}});
+      clearPkce(order[i]);
+      return {session:sessionFromAuthBody(body),flow:order[i]};
+    }catch(e){lastErr=e;}
   }
-  const body=await sbAuth('/token?grant_type=pkce',{body:{auth_code:code,code_verifier:verifier}});
-  clearPkce();
-  return sessionFromAuthBody(body);
+  const err=new Error(INVALID_LINK_MSG);
+  err.info=(lastErr&&lastErr.info)||{status:400,code:'invalid_link',msg:''};
+  throw err;
 }
-function takeHashAuthParams(){
-  const raw=String(location.hash||'').replace(/^#/,'');
-  if(!raw||(raw.indexOf('access_token=')<0&&raw.indexOf('error=')<0&&raw.indexOf('type=')<0))return null;
-  if(!/(?:^|&)(access_token|refresh_token|error|error_code|type)=/.test(raw))return null;
-  return new URLSearchParams(raw);
+function capturedAuth(){
+  return window.__BK_AUTH_CALLBACK||captureAndStripAuthCallback()||{search:{},hash:{}};
+}
+function authParam(name){
+  const cap=capturedAuth();
+  return (cap.search&&cap.search[name])||(cap.hash&&cap.hash[name])||'';
 }
 function cleanAuthUrl(nextHash){
   const cleanSearch=new URLSearchParams(location.search);
-  ['code','type','error','error_code','error_description'].forEach(k=>cleanSearch.delete(k));
+  ['code','flow','type','error','error_code','error_description','token_hash','token'].forEach(k=>cleanSearch.delete(k));
   const q=cleanSearch.toString();
   history.replaceState(null,'',location.pathname+(q?'?'+q:'')+(nextHash||''));
+  try{delete window.__BK_AUTH_CALLBACK;}catch(e){window.__BK_AUTH_CALLBACK=null;}
 }
 async function consumeAuthRedirect(){
-  const query=new URLSearchParams(location.search);
-  const hashParams=takeHashAuthParams();
-  const errCode=query.get('error_code')||query.get('error')||(hashParams&& (hashParams.get('error_code')||hashParams.get('error')));
-  const errDesc=query.get('error_description')||(hashParams&&hashParams.get('error_description'))||'';
+  const errCode=authParam('error_code')||authParam('error');
+  const errDesc=authParam('error_description')||'';
   if(errCode){
     cleanAuthUrl('#signin');
-    setAuthNotice(/otp_expired|expired/i.test(errCode+' '+errDesc)?'That confirmation link has expired. Please sign in or request a new email.':'The confirmation link could not be used. Please sign in or request a new email.');
+    setAuthNotice(INVALID_LINK_MSG);
     return {view:'signin'};
   }
-  const code=query.get('code');
+  const code=authParam('code');
+  const flow=authParam('flow')||(authParam('type')==='recovery'?'recovery':'');
   if(code){
     try{
-      const session=await exchangeAuthCode(code);
+      const exchanged=await exchangeAuthCode(code,flow);
+      const session=exchanged&&exchanged.session;
       if(session){
         saveSbSession(session);
         setPendingEmail('');
-        const type=query.get('type')||'';
-        cleanAuthUrl(type==='recovery'?'#reset':'#account');
-        if(type==='recovery')return {view:'reset'};
+        const recovery=flow==='recovery'||(exchanged&&exchanged.flow==='recovery');
+        cleanAuthUrl(recovery?'#reset':'#account');
+        if(recovery)return {view:'reset'};
+        if(typeof bkTrack==='function')bkTrack('signup_completed');
         setAuthNotice('Your email is confirmed. You are signed in.');
         return {view:'account',signedIn:true};
       }
     }catch(e){
       cleanAuthUrl('#signin');
-      setAuthNotice(e.message||'Your email is confirmed. Please sign in.');
+      setAuthNotice(INVALID_LINK_MSG);
       return {view:'signin'};
     }
   }
-  if(hashParams&&hashParams.get('access_token')){
-    const userBody=await fetch(sbConfig.url+'/auth/v1/user',{headers:{apikey:sbConfig.anonKey,Authorization:'Bearer '+hashParams.get('access_token')}}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const access=authParam('access_token');
+  if(access){
+    const userBody=await fetch(sbConfig.url+'/auth/v1/user',{headers:{apikey:sbConfig.anonKey,Authorization:'Bearer '+access}}).then(r=>r.ok?r.json():null).catch(()=>null);
     const session=sessionFromAuthBody({
-      access_token:hashParams.get('access_token'),
-      refresh_token:hashParams.get('refresh_token')||'',
-      expires_in:Number(hashParams.get('expires_in')||3600),
+      access_token:access,
+      refresh_token:authParam('refresh_token')||'',
+      expires_in:Number(authParam('expires_in')||3600),
       user:userBody
     });
-    const type=hashParams.get('type')||'';
-    cleanAuthUrl(type==='recovery'?'#reset':'#account');
+    const recovery=flow==='recovery'||authParam('type')==='recovery';
+    cleanAuthUrl(recovery?'#reset':'#account');
     if(session){
       saveSbSession(session);
       setPendingEmail('');
-      if(type==='recovery')return {view:'reset'};
+      if(recovery)return {view:'reset'};
+      if(typeof bkTrack==='function')bkTrack('signup_completed');
       setAuthNotice('Your email is confirmed. You are signed in.');
       return {view:'account',signedIn:true};
     }
@@ -3767,7 +3842,10 @@ async function initStorefrontAuth(){
       try{
         const user=await sbAuth('/user',{method:'GET',token:sbSession.access_token});
         if(user&&user.id){sbSession.user=user;saveSbSession(sbSession);}
-      }catch(e){saveSbSession(null);}
+      }catch(e){
+        const status=e&&e.info&&e.info.status;
+        if(status===401||status===403)saveSbSession(null);
+      }
     }
   }
 }
@@ -3982,7 +4060,7 @@ async function resendConfirm(email){
   if(Date.now()<resendWaitUntil){showAuthErr('Please wait a minute before requesting another email.');return;}
   if(!sbReady()){showAuthErr('Email accounts are not configured yet.');return;}
   try{
-    const pkce=await makePkce();
+    const pkce=await makePkce('signup',true);
     await sbAuth('/resend?redirect_to='+encodeURIComponent(storefrontAuthUrl()),{body:{type:'signup',email,code_challenge:pkce.challenge,code_challenge_method:'s256'}});
     resendWaitUntil=Date.now()+60000;
     setPendingEmail(email);
@@ -4029,7 +4107,7 @@ $('#accountRoot').addEventListener('submit',async e=>{
       if(!ok)return;
       setBusy(f,true);
       try{
-        const pkce=await makePkce();
+        const pkce=await makePkce('signup');
         const body=await sbAuth('/signup?redirect_to='+encodeURIComponent(storefrontAuthUrl()),{body:{email,password:pw,data:{full_name:name},code_challenge:pkce.challenge,code_challenge_method:'s256'}});
         const session=sessionFromAuthBody(body);
         if(session){
@@ -4046,7 +4124,6 @@ $('#accountRoot').addEventListener('submit',async e=>{
           return;
         }
         setPendingEmail(email);
-        if(typeof bkTrack==='function')bkTrack('signup_completed');
         go('confirm');
       }catch(err){showAuthErr(err.message||'Could not create the account.');}
       finally{setBusy(f,false);}
@@ -4092,8 +4169,8 @@ $('#accountRoot').addEventListener('submit',async e=>{
     if(!sbReady()){showAuthErr('Email accounts are not configured yet.');return;}
     setBusy(f,true);
     try{
-      const pkce=await makePkce();
-      await sbAuth('/recover?redirect_to='+encodeURIComponent(storefrontAuthUrl()),{body:{email,code_challenge:pkce.challenge,code_challenge_method:'s256'}});
+      const pkce=await makePkce('recovery');
+      await sbAuth('/recover?redirect_to='+encodeURIComponent(storefrontAuthUrl('recovery')),{body:{email,code_challenge:pkce.challenge,code_challenge_method:'s256'}});
       showAuthOk('If that email is registered, a reset link is on the way. Please check your inbox.');
     }catch(err){showAuthErr(err.message||'Could not send the reset email.');}
     finally{setBusy(f,false);}
@@ -5320,17 +5397,19 @@ async function loadRemoteProducts(){
     if(route.page==='dashboard')renderDashboard();
   }catch(e){}
 }
+probeChat();
+reconcileCart();
+updateCartBadge();
+renderChecklist();
+renderHome();
+applyRoute();
+renderAccountNav();
+loadRemoteProducts();
 initStorefrontAuth().catch(()=>{}).finally(()=>{
   authReady=true;
-  probeChat();
-  reconcileCart();
-  updateCartBadge();
-  renderChecklist();
-  renderHome();
   applyRoute();
   renderAccountNav();
   if(authNotice){toast(authNotice);authNotice='';}
-  loadRemoteProducts();
 });
 })();
 </script>

@@ -4,6 +4,38 @@
 (function () {
   var UMAMI_WEBSITE_ID = 'UMAMI_WEBSITE_ID';
 
+  function captureAndStripAuthCallback() {
+    if (window.__BK_AUTH_CALLBACK) return window.__BK_AUTH_CALLBACK;
+    var search = new URLSearchParams(location.search);
+    var hashRaw = String(location.hash || '').replace(/^#/, '');
+    var hashLooksAuth = /(?:^|&)(access_token|refresh_token|error|error_code|token_hash|type)=/.test(hashRaw);
+    var hash = hashLooksAuth ? new URLSearchParams(hashRaw) : null;
+    var keys = ['code', 'flow', 'type', 'error', 'error_code', 'error_description', 'token_hash', 'token'];
+    var captured = { search: {}, hash: {} };
+    var found = false;
+    keys.forEach(function (key) {
+      if (search.has(key)) {
+        captured.search[key] = search.get(key);
+        search.delete(key);
+        found = true;
+      }
+    });
+    if (hash) {
+      ['access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'error', 'error_code', 'error_description', 'token_hash'].forEach(function (key) {
+        if (hash.has(key)) {
+          captured.hash[key] = hash.get(key);
+          found = true;
+        }
+      });
+    }
+    if (!found) return null;
+    window.__BK_AUTH_CALLBACK = captured;
+    var query = search.toString();
+    var nextHash = hash ? '' : location.hash;
+    history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + nextHash);
+    return captured;
+  }
+
   function websiteId() {
     return String(UMAMI_WEBSITE_ID || '').trim();
   }
@@ -20,6 +52,7 @@
   }
 
   function loadUmami() {
+    captureAndStripAuthCallback();
     var id = websiteId();
     if (isPlaceholder(id) || isStaffView()) return;
     if (document.querySelector('script[data-website-id]')) return;
@@ -40,6 +73,7 @@
     } catch (e) {}
   };
 
+  captureAndStripAuthCallback();
   loadUmami();
   window.addEventListener('hashchange', loadUmami);
 })();
